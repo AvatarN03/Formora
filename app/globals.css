@@ -210,11 +210,7 @@ button:disabled {
 .hero-stage-paused .hero-drag-item-a,
 .hero-stage-paused .hero-drag-item-b,
 .hero-stage-paused .hero-drag-cursor,
-.hero-stage-paused .hero-drag-drop-line,
-.hero-interactive-stage > div:first-child:hover .hero-drag-item-a,
-.hero-interactive-stage > div:first-child:hover .hero-drag-item-b,
-.hero-interactive-stage > div:first-child:hover .hero-drag-cursor,
-.hero-interactive-stage > div:first-child:hover .hero-drag-drop-line {
+.hero-stage-paused .hero-drag-drop-line {
   animation-play-state: paused;
 }
 
@@ -298,11 +294,7 @@ button:disabled {
 
 @media (prefers-reduced-motion: reduce) {
   [data-landing] .landing-reveal,
-  [data-landing] .landing-hero-item,
-  .hero-drag-item-a,
-  .hero-drag-item-b,
-  .hero-drag-cursor,
-  .hero-drag-drop-line {
+  [data-landing] .landing-hero-item {
     animation: none;
   }
 }
