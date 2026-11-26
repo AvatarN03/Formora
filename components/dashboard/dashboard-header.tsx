@@ -11,7 +11,7 @@ interface DashboardHeaderProps {
 
 export function DashboardHeader({ name, email }: DashboardHeaderProps) {
   return (
-    <header className="console-header sticky top-0 z-40 border-b border-border/40 bg-background/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-border bg-background/88 backdrop-blur-[14px]">
       <div className="mx-auto flex min-h-16 max-w-[96rem] items-center justify-between px-5 py-3 sm:px-6 lg:px-10">
         <div className="flex items-center gap-4">
           <Link href="/" className="flex items-center gap-3">

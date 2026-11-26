@@ -54,12 +54,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
       <div className="relative mx-auto flex w-full max-w-7xl flex-col items-center justify-center gap-12 lg:flex-row lg:items-center lg:justify-between">
         {/* Left Column: Context & Interactive Drag & Drop Animation */}
         <div className="hidden max-w-md lg:block">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-border/60 bg-card px-3 py-1 font-mono text-[11px] text-foreground/80 shadow-2xs">
-            <span className="size-1.5 rounded-full bg-primary" />
-            <span className="tracking-wider uppercase font-medium">
-              {isSignIn ? "Studio Access" : "Create Account"}
-            </span>
-          </div>
+
 
           <h1 className="text-4xl font-bold uppercase tracking-tight sm:text-5xl lg:text-6xl leading-[0.98] text-foreground">
             {isSignIn ? "Return to the studio." : "Build forms that feel effortless."}
@@ -83,7 +78,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         </div>
 
         {/* Right Column: Clerk Form Card Shell */}
-        <div className="w-full max-w-md min-w-0 rounded-2xl border border-border/60 bg-card p-5 shadow-xs sm:p-8">
+        <div className="w-full max-w-[420px] min-w-0 rounded-2xl border border-border/60 bg-card p-6 shadow-xs sm:p-8">
           {children}
         </div>
       </div>

@@ -13,7 +13,7 @@ export default async function ConsolePage() {
   }
 
   return (
-    <main data-console className="console-page relative min-h-screen overflow-hidden">
+    <main className="relative isolate min-h-screen overflow-hidden bg-background">
       {/* Subtle Ambient Warm Glows */}
       <div
         aria-hidden="true"

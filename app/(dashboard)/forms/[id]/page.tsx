@@ -186,7 +186,7 @@ export default async function FormResponsesPage({
   });
 
   return (
-    <main data-console className="console-page relative min-h-screen overflow-hidden">
+    <main className="relative isolate min-h-screen overflow-hidden bg-background">
       <ResponsePageRefresh />
       <div
         aria-hidden="true"

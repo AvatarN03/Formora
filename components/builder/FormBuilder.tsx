@@ -240,7 +240,7 @@ const FormBuilder = ({ form }: { form: Form }) => {
       </Dialog>
 
       <DragDropProvider>
-        <main data-builder className="flex min-h-screen flex-col bg-background text-foreground">
+        <main className="flex min-h-screen flex-col bg-background text-foreground">
           <nav className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-md">
             <div className="mx-auto flex w-full max-w-[96rem] flex-wrap items-center justify-between gap-4 px-5 py-3 sm:px-6 lg:px-10">
               {/* Left: Back Button (intercepted by guard) & Form Title */}

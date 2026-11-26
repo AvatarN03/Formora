@@ -70,7 +70,7 @@ export default function CreateForm() {
         <span>New form</span>
       </DialogTrigger>
 
-      <DialogContent className="create-form-dialog rounded-2xl border border-border/50 bg-card p-6 sm:p-8 shadow-xl sm:max-w-lg">
+      <DialogContent className="max-sm:w-[calc(100%-2rem)] rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xl sm:max-w-lg">
         <DialogHeader className="border-b border-border/40 pb-5 pr-8">
           <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-border/50 bg-secondary/70 px-3 py-1 font-mono text-[11px] text-muted-foreground w-fit">
             <span className="size-1.5 rounded-full bg-primary" />
@@ -96,7 +96,7 @@ export default function CreateForm() {
                   </FormLabel>
                   <FormControl>
                     <Input
-                      className="h-11 rounded-xl border border-border/60 bg-secondary/50 px-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:bg-background focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
+                      className="h-11 rounded-xl border border-border/60 bg-secondary/50 px-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:bg-background focus:border-primary focus:outline-2 focus:outline-primary focus:outline-offset-1 transition-colors"
                       placeholder="e.g. Customer Feedback Survey"
                       {...field}
                     />
@@ -115,7 +115,7 @@ export default function CreateForm() {
                   </FormLabel>
                   <FormControl>
                     <Textarea
-                      className="min-h-24 resize-none rounded-xl border border-border/60 bg-secondary/50 p-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:bg-background focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
+                      className="min-h-24 resize-none rounded-xl border border-border/60 bg-secondary/50 p-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:bg-background focus:border-primary focus:outline-2 focus:outline-primary focus:outline-offset-1 transition-colors"
                       placeholder="Describe what this form is used for (optional)"
                       {...field}
                     />

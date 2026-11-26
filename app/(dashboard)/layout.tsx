@@ -25,7 +25,7 @@ export default async function DashboardLayout({
     "User";
 
   return (
-    <div className="console-shell min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-background text-foreground">
       <DashboardHeader name={name} email={user?.primaryEmailAddress?.emailAddress} />
       {children}
     </div>
