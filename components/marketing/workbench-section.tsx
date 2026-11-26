@@ -20,7 +20,7 @@ interface FormFieldItem {
   placeholder?: string;
   required: boolean;
   options?: string[];
-  condition?: string;
+  validation?: string;
 }
 
 const INITIAL_FIELDS: FormFieldItem[] = [
@@ -44,7 +44,7 @@ const INITIAL_FIELDS: FormFieldItem[] = [
     label: "Where should we send your submission receipt?",
     placeholder: "alex@domain.com",
     required: false,
-    condition: "Shown when team size > 1",
+    validation: "Email format validated",
   },
   {
     id: "f_4",
@@ -125,13 +125,7 @@ export function WorkbenchSection() {
 
   return (
     <section id="workbench" className="landing-reveal relative mx-auto max-w-7xl px-5 py-12 sm:px-6 lg:px-10">
-      {/* Soft Ambient Horizontal Warmth */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 -z-10 h-64 w-[560px] rounded-full bg-gradient-to-r from-transparent via-primary/[0.04] to-transparent blur-[110px]"
-      />
-
-      <div className="rounded-2xl border border-border/40 bg-card shadow-sm overflow-hidden">
+      <div className="rounded-xl border border-border bg-card shadow-xs overflow-hidden">
         {/* Workbench Title Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border/40 bg-muted/20 px-5 py-3">
           <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground">
@@ -158,7 +152,7 @@ export function WorkbenchSection() {
             </button>
             <button
               onClick={() => setViewMode("preview")}
-              className={`flex cursor-pointer items-center gap-1.5 px-3 py-1 text-xs font-medium transition-colors ${
+              className={`flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors ${
                 viewMode === "preview"
                   ? "bg-primary text-primary-foreground font-semibold"
                   : "text-muted-foreground hover:text-foreground"
@@ -169,7 +163,7 @@ export function WorkbenchSection() {
             </button>
             <button
               onClick={() => setViewMode("schema")}
-              className={`flex cursor-pointer items-center gap-1.5 px-3 py-1 text-xs font-medium transition-colors ${
+              className={`flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors ${
                 viewMode === "schema"
                   ? "bg-primary text-primary-foreground font-semibold"
                   : "text-muted-foreground hover:text-foreground"
@@ -260,10 +254,10 @@ export function WorkbenchSection() {
                                   <span className="text-[10px] text-primary">*</span>
                                 )}
                               </div>
-                              {field.condition && (
+                              {field.validation && (
                                 <div className="mt-1 flex items-center gap-1 text-[10px] font-mono text-muted-foreground">
                                   <CornerDownRight className="size-3 text-muted-foreground" />
-                                  <span>{field.condition}</span>
+                                  <span>{field.validation}</span>
                                 </div>
                               )}
                             </div>
@@ -448,7 +442,7 @@ export function WorkbenchSection() {
               >
                 <div className="border-b border-border/60 pb-3">
                   <p className="text-xs font-mono uppercase text-muted-foreground tracking-wider">
-                    Customer Experience Survey
+                    Customer Feedback
                   </p>
                   <p className="text-sm font-medium text-foreground mt-1">
                     Please answer the following questions:
@@ -565,7 +559,7 @@ export function WorkbenchSection() {
                     label: f.label,
                     required: f.required,
                     ...(f.options ? { options: f.options } : {}),
-                    ...(f.condition ? { rule: f.condition } : {}),
+                    ...(f.validation ? { validation: f.validation } : {}),
                   })),
                 },
                 null,

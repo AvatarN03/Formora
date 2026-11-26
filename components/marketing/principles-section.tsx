@@ -1,12 +1,6 @@
 export function PrinciplesSection() {
   return (
-    <section id="architecture" className="landing-reveal relative border-t border-border/40 py-20 overflow-hidden">
-      {/* Subtle Ambient Warm Aura */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-16 -left-16 -z-10 size-[380px] rounded-full bg-gradient-to-tr from-primary/[0.05] via-orange-400/[0.02] to-transparent blur-[110px]"
-      />
-
+    <section id="principles" className="landing-reveal relative border-t border-border/60 py-20 overflow-hidden">
       <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-10">
         <div className="max-w-2xl mb-14">
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground">

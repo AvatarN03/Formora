@@ -21,9 +21,27 @@ button:disabled {
   cursor: not-allowed;
 }
 
-[data-landing] .landing-reveal,
+[data-landing] .landing-reveal {
+  animation: landing-fade-up 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 [data-landing] .landing-hero-item {
-  will-change: transform, opacity;
+  animation: landing-fade-up 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-landing] .landing-hero-item:nth-child(2) {
+  animation-delay: 80ms;
+}
+
+@keyframes landing-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 [data-landing] {
@@ -118,7 +136,7 @@ button:disabled {
   text-transform: uppercase;
 }
 
-[data-landing] [class*="shadow-"] {
+[data-landing] [class*="shadow-"]:not(.hero-drag-item-a):not(.hero-drag-item-b) {
   box-shadow: 0 1px 3px rgba(23, 23, 23, 0.05);
 }
 
@@ -126,28 +144,6 @@ button:disabled {
 [data-landing] [class*="bg-background"],
 [data-landing] [class*="bg-muted"] {
   background-image: none;
-}
-
-[data-landing] .landing-hero-item:first-child::before {
-  display: block;
-  width: 2.5rem;
-  height: 0.2rem;
-  margin-bottom: 1.25rem;
-  background: var(--primary);
-  content: "";
-}
-
-[data-landing] .landing-hero-item:first-child > div:first-child {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: var(--foreground);
-  font-size: 0.65rem;
-  letter-spacing: 0.14em;
-}
-
-[data-landing] .landing-hero-item:first-child > div:first-child span:first-child {
-  display: none;
 }
 
 [data-landing] section {
@@ -211,10 +207,14 @@ button:disabled {
   animation: hero-drop-line-anim 7s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 
-.hero-interactive-stage:hover .hero-drag-item-a,
-.hero-interactive-stage:hover .hero-drag-item-b,
-.hero-interactive-stage:hover .hero-drag-cursor,
-.hero-interactive-stage:hover .hero-drag-drop-line {
+.hero-stage-paused .hero-drag-item-a,
+.hero-stage-paused .hero-drag-item-b,
+.hero-stage-paused .hero-drag-cursor,
+.hero-stage-paused .hero-drag-drop-line,
+.hero-interactive-stage > div:first-child:hover .hero-drag-item-a,
+.hero-interactive-stage > div:first-child:hover .hero-drag-item-b,
+.hero-interactive-stage > div:first-child:hover .hero-drag-cursor,
+.hero-interactive-stage > div:first-child:hover .hero-drag-drop-line {
   animation-play-state: paused;
 }
 
@@ -222,7 +222,7 @@ button:disabled {
   0%, 16% {
     transform: translateY(0);
     z-index: 10;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    box-shadow: 0 1px 3px rgba(23, 23, 23, 0.06);
   }
   24% {
     transform: translateY(0) scale(1.02);
@@ -230,19 +230,19 @@ button:disabled {
     box-shadow: 0 14px 28px -4px rgba(0, 0, 0, 0.14);
   }
   38%, 68% {
-    transform: translateY(-94px) scale(1.02);
+    transform: translateY(-108px) scale(1.02);
     z-index: 25;
     box-shadow: 0 14px 28px -4px rgba(0, 0, 0, 0.14);
   }
   74%, 82% {
-    transform: translateY(-94px) scale(1);
+    transform: translateY(-108px) scale(1);
     z-index: 10;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    box-shadow: 0 1px 3px rgba(23, 23, 23, 0.06);
   }
   92%, 100% {
     transform: translateY(0);
     z-index: 10;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    box-shadow: 0 1px 3px rgba(23, 23, 23, 0.06);
   }
 }
 
@@ -251,7 +251,7 @@ button:disabled {
     transform: translateY(0);
   }
   38%, 82% {
-    transform: translateY(94px);
+    transform: translateY(108px);
   }
   92%, 100% {
     transform: translateY(0);
@@ -297,6 +297,8 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  [data-landing] .landing-reveal,
+  [data-landing] .landing-hero-item,
   .hero-drag-item-a,
   .hero-drag-item-b,
   .hero-drag-cursor,

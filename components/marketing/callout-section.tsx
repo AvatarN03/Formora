@@ -9,13 +9,7 @@ export function CalloutSection() {
   const { isSignedIn } = useUser();
 
   return (
-    <section className="landing-reveal relative border-t border-border/40 py-16 overflow-hidden">
-      {/* Soft Warm Bottom Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-32 bg-gradient-to-t from-primary/[0.03] to-transparent blur-2xl"
-      />
-
+    <section className="landing-reveal relative border-t border-border/60 py-16 overflow-hidden">
       <div className="mx-auto max-w-7xl px-5 sm:px-6 lg:px-10 flex flex-col sm:flex-row items-center justify-between gap-6">
         <div>
           <h3 className="text-2xl font-bold tracking-tight text-foreground">

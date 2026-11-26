@@ -12,7 +12,7 @@ export function MarketingHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-border/40 bg-background/90 backdrop-blur-md">
-      <div className="mx-auto flex w-full max-w-[96rem] items-center justify-between px-5 py-3.5 sm:px-6 lg:px-10">
+      <div className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 py-3.5 sm:px-6 lg:px-10">
         <div className="flex items-center gap-8">
           <Link href="/" className="flex items-center gap-3 text-lg font-semibold sm:text-xl">
             <span className="relative flex size-8 items-center justify-center">
@@ -27,7 +27,7 @@ export function MarketingHeader() {
             <a href="#workbench" className="hover:text-foreground transition-colors">
               Workbench
             </a>
-            <a href="#architecture" className="hover:text-foreground transition-colors">
+            <a href="#principles" className="hover:text-foreground transition-colors">
               Principles
             </a>
           </nav>

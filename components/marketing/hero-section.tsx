@@ -10,16 +10,10 @@ export function HeroSection() {
   const { isSignedIn } = useUser();
 
   return (
-    <section className="landing-reveal relative mx-auto max-w-7xl px-5 pt-8 pb-10 sm:px-6 lg:px-10 lg:pt-10 lg:pb-16 overflow-hidden">
-      {/* Subtle Ambient Warm Aura */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 -right-24 -z-10 size-[420px] rounded-full bg-gradient-to-br from-primary/[0.08] via-orange-400/[0.03] to-transparent blur-[120px]"
-      />
-
+    <section className="landing-reveal relative mx-auto max-w-7xl px-5 pt-8 pb-10 sm:px-6 lg:px-10 lg:pt-12 lg:pb-16 overflow-hidden">
       <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
         <div className="landing-hero-item lg:col-span-6">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-border/50 bg-card px-3 py-1 font-mono text-[11px] text-muted-foreground">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 font-mono text-[11px] text-muted-foreground">
             <span className="size-1.5 rounded-full bg-primary" />
             <span className="tracking-wider uppercase">Form Composition Platform</span>
           </div>
