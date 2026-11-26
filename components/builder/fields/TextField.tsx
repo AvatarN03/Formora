@@ -4,7 +4,7 @@ import { Text } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
 import { ElementsType, FormElement } from "../FormElements";
-import { PropertiesGroup, RequiredProperty, TextProperty } from "./ElementProperties";
+import { NumberProperty, PropertiesGroup, RequiredProperty, TextProperty } from "./ElementProperties";
 
 const type: ElementsType = 'TextField';
 
@@ -48,6 +48,15 @@ export const TextFieldFormElement: FormElement = {
             <TextProperty element={element} updateElement={updateElement!} name="label" label="Label" />
             <TextProperty element={element} updateElement={updateElement!} name="placeholder" label="Placeholder" />
             <TextProperty element={element} updateElement={updateElement!} name="helperText" label="Helper text" />
+            <NumberProperty element={element} updateElement={updateElement!} name="minLength" label="Min length" min={0} max={10000} />
+            <NumberProperty element={element} updateElement={updateElement!} name="maxLength" label="Max length" min={1} max={10000} />
+            <TextProperty
+                element={element}
+                updateElement={updateElement!}
+                name="pattern"
+                label="Regex pattern (optional)"
+                placeholder="e.g. ^[A-Z]{3}-\\d+$"
+            />
             <RequiredProperty element={element} updateElement={updateElement!} />
         </PropertiesGroup>
     ),

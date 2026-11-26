@@ -10,6 +10,11 @@ type ResponseColumn = {
 
 const RESPONSE_TYPES = new Set([
   "TextField",
+  "TextArea",
+  "EmailField",
+  "PhoneField",
+  "URLField",
+  "RatingField",
   "NumberField",
   "DatePicker",
   "Select",

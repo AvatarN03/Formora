@@ -112,19 +112,20 @@ export default function FormSubmitComponent({
   const validate = () => {
     const errors: Record<string, string> = {};
     for (const element of content) {
-      if (element.extraAttributes?.required) {
-        const val = formValues[element.id];
+      const attrs = element.extraAttributes ?? {};
+      const val = formValues[element.id];
+      const isRequired = Boolean(attrs.required);
+
+      if (isRequired) {
         if (element.type === "Checkbox") {
-          const rawOptions = element.extraAttributes?.options;
+          const rawOptions = attrs.options;
           const hasOptions = Array.isArray(rawOptions) && rawOptions.length > 0;
           if (hasOptions) {
             if (!Array.isArray(val) || val.length === 0) {
               errors[element.id] = "Please select at least one option";
             }
-          } else {
-            if (!val) {
-              errors[element.id] = "This field is required";
-            }
+          } else if (!val) {
+            errors[element.id] = "This field is required";
           }
         } else if (
           val === undefined ||
@@ -133,6 +134,64 @@ export default function FormSubmitComponent({
           (typeof val === "boolean" && !val)
         ) {
           errors[element.id] = "This field is required";
+        }
+      }
+
+      if (errors[element.id] || typeof val !== "string" || val.trim() === "") {
+        continue;
+      }
+
+      if (element.type === "TextField" || element.type === "TextArea") {
+        const minLen = Number(attrs.minLength);
+        const maxLen = Number(attrs.maxLength);
+        if (Number.isFinite(minLen) && minLen > 0 && val.length < minLen) {
+          errors[element.id] = `Must be at least ${minLen} characters`;
+        } else if (Number.isFinite(maxLen) && maxLen > 0 && val.length > maxLen) {
+          errors[element.id] = `Must be at most ${maxLen} characters`;
+        } else if (element.type === "TextField" && typeof attrs.pattern === "string" && attrs.pattern.trim()) {
+          try {
+            if (!new RegExp(attrs.pattern).test(val)) {
+              errors[element.id] = "Value does not match the required format";
+            }
+          } catch {
+            // Ignore malformed author regex
+          }
+        }
+      } else if (element.type === "EmailField") {
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val.trim())) {
+          errors[element.id] = "Please enter a valid email address";
+        }
+      } else if (element.type === "PhoneField") {
+        if (!/^[+\d\s().-]{7,20}$/.test(val.trim())) {
+          errors[element.id] = "Please enter a valid phone number";
+        }
+      } else if (element.type === "URLField") {
+        try {
+          const parsed = new URL(val.trim());
+          if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            errors[element.id] = "URL must start with http:// or https://";
+          }
+        } catch {
+          errors[element.id] = "Please enter a valid URL";
+        }
+      } else if (element.type === "NumberField") {
+        const num = Number(val);
+        const min = attrs.min !== "" && attrs.min !== undefined ? Number(attrs.min) : Number.NaN;
+        const max = attrs.max !== "" && attrs.max !== undefined ? Number(attrs.max) : Number.NaN;
+        if (!Number.isFinite(num)) {
+          errors[element.id] = "Please enter a valid number";
+        } else if (Number.isFinite(min) && num < min) {
+          errors[element.id] = `Must be at least ${min}`;
+        } else if (Number.isFinite(max) && num > max) {
+          errors[element.id] = `Must be at most ${max}`;
+        }
+      } else if (element.type === "DatePicker") {
+        const minDate = typeof attrs.minDate === "string" ? attrs.minDate.trim() : "";
+        const maxDate = typeof attrs.maxDate === "string" ? attrs.maxDate.trim() : "";
+        if (minDate && val < minDate) {
+          errors[element.id] = `Date must be on or after ${minDate}`;
+        } else if (maxDate && val > maxDate) {
+          errors[element.id] = `Date must be on or before ${maxDate}`;
         }
       }
     }

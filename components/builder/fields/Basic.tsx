@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import type { FormElement, FormElementInstance } from "../FormElements";
 import {
+  NumberProperty,
   OptionsProperty,
   PropertiesGroup,
   RequiredProperty,
@@ -224,6 +225,20 @@ export const DatePickerFormElement: FormElement = {
         name="helperText"
         label="Helper text"
       />
+      <TextProperty
+        element={element}
+        updateElement={updateElement!}
+        name="minDate"
+        label="Min date (YYYY-MM-DD)"
+        placeholder="e.g. 2026-01-01"
+      />
+      <TextProperty
+        element={element}
+        updateElement={updateElement!}
+        name="maxDate"
+        label="Max date (YYYY-MM-DD)"
+        placeholder="e.g. 2026-12-31"
+      />
       <RequiredProperty element={element} updateElement={updateElement!} />
     </PropertiesGroup>
   ),
@@ -373,6 +388,18 @@ export const NumberFieldFormElement: FormElement = {
         updateElement={updateElement!}
         name="helperText"
         label="Helper text"
+      />
+      <NumberProperty
+        element={element}
+        updateElement={updateElement!}
+        name="min"
+        label="Minimum value"
+      />
+      <NumberProperty
+        element={element}
+        updateElement={updateElement!}
+        name="max"
+        label="Maximum value"
       />
       <RequiredProperty element={element} updateElement={updateElement!} />
     </PropertiesGroup>

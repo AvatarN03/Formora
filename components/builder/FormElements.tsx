@@ -12,10 +12,22 @@ import {
     SeparatorFormElement,
     SpacerFormElement,
 } from "./fields/Basic"
+import {
+    EmailFieldFormElement,
+    PhoneFieldFormElement,
+    RatingFieldFormElement,
+    TextAreaFormElement,
+    URLFieldFormElement,
+} from "./fields/ExtendedFields"
 import { TextFieldFormElement } from "./fields/TextField"
 
 export type ElementsType =
     | "TextField"
+    | "TextArea"
+    | "EmailField"
+    | "PhoneField"
+    | "URLField"
+    | "RatingField"
     | "H1"
     | "H2"
     | "Paragraph"
@@ -60,6 +72,11 @@ type FormElementType = {
 
 export const FormElements: FormElementType = {
     TextField: TextFieldFormElement,
+    TextArea: TextAreaFormElement,
+    EmailField: EmailFieldFormElement,
+    PhoneField: PhoneFieldFormElement,
+    URLField: URLFieldFormElement,
+    RatingField: RatingFieldFormElement,
     H1: H1FormElement,
     H2: H2FormElement,
     Paragraph: ParagraphFormElement,
@@ -84,9 +101,14 @@ export const LayoutElements: FormElement[] = [
 
 export const FormFieldElements: FormElement[] = [
     FormElements.TextField,
+    FormElements.TextArea,
+    FormElements.EmailField,
+    FormElements.PhoneField,
+    FormElements.URLField,
+    FormElements.NumberField,
+    FormElements.RatingField,
     FormElements.DatePicker,
     FormElements.Select,
-    FormElements.NumberField,
     FormElements.Checkbox,
     FormElements.Radio,
 ]

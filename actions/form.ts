@@ -398,6 +398,11 @@ export const updateFormRateLimit = async (id: string, rateLimitPerHour: number) 
 
 const supportedElementTypes = new Set([
   "TextField",
+  "TextArea",
+  "EmailField",
+  "PhoneField",
+  "URLField",
+  "RatingField",
   "H1",
   "H2",
   "Paragraph",
@@ -450,6 +455,11 @@ function validateContent(content: string, requireElements = false) {
 
 const interactiveElementTypes = new Set([
   "TextField",
+  "TextArea",
+  "EmailField",
+  "PhoneField",
+  "URLField",
+  "RatingField",
   "DatePicker",
   "Select",
   "NumberField",
@@ -567,30 +577,118 @@ function validateSubmission(formContent: string, submissionContent: string) {
 
     switch (type) {
       case "TextField":
+      case "TextArea": {
         if (typeof value !== "string" || value.length > 10_000) {
           throw new Error("Invalid text field value");
         }
-        normalized[id] = value;
-        break;
-      case "NumberField":
-        if (
-          typeof value !== "string" ||
-          value.length > 100 ||
-          !Number.isFinite(Number(value))
-        ) {
-          throw new Error("Invalid number field value");
+        const minLen = Number(attributes.minLength);
+        const maxLen = Number(attributes.maxLength);
+        if (Number.isFinite(minLen) && minLen > 0 && value.length < minLen) {
+          throw new Error(`Value must be at least ${minLen} characters`);
+        }
+        if (Number.isFinite(maxLen) && maxLen > 0 && value.length > maxLen) {
+          throw new Error(`Value must be at most ${maxLen} characters`);
+        }
+        if (type === "TextField" && typeof attributes.pattern === "string" && attributes.pattern.trim()) {
+          try {
+            if (!new RegExp(attributes.pattern).test(value)) {
+              throw new Error("Value does not match the required pattern");
+            }
+          } catch (error) {
+            if (error instanceof Error && error.message === "Value does not match the required pattern") {
+              throw error;
+            }
+          }
         }
         normalized[id] = value;
         break;
-      case "DatePicker":
+      }
+      case "EmailField":
+        if (
+          typeof value !== "string" ||
+          value.length > 320 ||
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+        ) {
+          throw new Error("Invalid email address");
+        }
+        normalized[id] = value.trim();
+        break;
+      case "PhoneField":
+        if (
+          typeof value !== "string" ||
+          !/^[+\d\s().-]{7,20}$/.test(value.trim())
+        ) {
+          throw new Error("Invalid phone number");
+        }
+        normalized[id] = value.trim();
+        break;
+      case "URLField": {
+        if (typeof value !== "string" || value.length > 2048) {
+          throw new Error("Invalid URL");
+        }
+        try {
+          const parsed = new URL(value.trim());
+          if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            throw new Error("Invalid URL");
+          }
+        } catch {
+          throw new Error("Invalid URL");
+        }
+        normalized[id] = value.trim();
+        break;
+      }
+      case "RatingField": {
+        const maxRating = Math.min(10, Math.max(3, Number(attributes.maxRating ?? 5) || 5));
+        const rating = Number(value);
+        if (
+          typeof value !== "string" ||
+          !Number.isInteger(rating) ||
+          rating < 1 ||
+          rating > maxRating
+        ) {
+          throw new Error("Invalid rating value");
+        }
+        normalized[id] = String(rating);
+        break;
+      }
+      case "NumberField": {
+        const numericValue = Number(value);
+        if (
+          typeof value !== "string" ||
+          value.length > 100 ||
+          !Number.isFinite(numericValue)
+        ) {
+          throw new Error("Invalid number field value");
+        }
+        const min = attributes.min !== "" && attributes.min !== undefined ? Number(attributes.min) : Number.NaN;
+        const max = attributes.max !== "" && attributes.max !== undefined ? Number(attributes.max) : Number.NaN;
+        if (Number.isFinite(min) && numericValue < min) {
+          throw new Error(`Value must be at least ${min}`);
+        }
+        if (Number.isFinite(max) && numericValue > max) {
+          throw new Error(`Value must be at most ${max}`);
+        }
+        normalized[id] = value;
+        break;
+      }
+      case "DatePicker": {
         if (
           typeof value !== "string" ||
           !isValidCalendarDate(value)
         ) {
           throw new Error("Invalid date field value");
         }
+        const minDate = typeof attributes.minDate === "string" ? attributes.minDate.trim() : "";
+        const maxDate = typeof attributes.maxDate === "string" ? attributes.maxDate.trim() : "";
+        if (minDate && value < minDate) {
+          throw new Error(`Date must be on or after ${minDate}`);
+        }
+        if (maxDate && value > maxDate) {
+          throw new Error(`Date must be on or before ${maxDate}`);
+        }
         normalized[id] = value;
         break;
+      }
       case "Select":
       case "Radio": {
         const options = getElementOptions(element);

@@ -34,7 +34,19 @@ function getResponseColumns(content: string): ResponseColumn[] {
 
       if (
         typeof item.id !== "string" ||
-        !["TextField", "NumberField", "DatePicker", "Select", "Checkbox", "Radio"].includes(
+        ![
+          "TextField",
+          "TextArea",
+          "EmailField",
+          "PhoneField",
+          "URLField",
+          "RatingField",
+          "NumberField",
+          "DatePicker",
+          "Select",
+          "Checkbox",
+          "Radio",
+        ].includes(
           String(item.type),
         )
       ) {
@@ -263,7 +275,7 @@ export default async function FormResponsesPage({
               {insights.map((insight, index) => {
                 const maxCount = insight.distribution[0]?.count ?? 1;
                 const isChoice = CHOICE_TYPES.has(insight.type);
-                const isNumber = insight.type === "NumberField";
+                const isNumber = insight.type === "NumberField" || insight.type === "RatingField";
 
                 return (
                   <article

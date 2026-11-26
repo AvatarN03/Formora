@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckSquare, CircleDot, Hash, List, Tag } from "lucide-react";
+import { CheckSquare, CircleDot, Hash, Link2, List, Mail, Phone, Star, Tag } from "lucide-react";
 
 import type { FormElementInstance } from "@/components/builder/FormElements";
 import { Calendar } from "@/components/ui/calendar";
@@ -378,6 +378,190 @@ export function FormFieldsRenderer({
                   <p className="text-xs text-destructive">{error}</p>
                 ) : null}
               </fieldset>
+            );
+          }
+          case "TextArea": {
+            const rows = Math.min(
+              12,
+              Math.max(2, Number(element.extraAttributes?.rows ?? 4) || 4),
+            );
+            return (
+              <div key={element.id} className="space-y-1.5">
+                <label className="text-sm font-medium text-foreground">
+                  {label}
+                  {required ? <span className="ml-1 text-primary">*</span> : null}
+                </label>
+                <textarea
+                  rows={rows}
+                  placeholder={readText(
+                    element,
+                    "placeholder",
+                    "Write your detailed response...",
+                  )}
+                  value={String(formValues[element.id] ?? "")}
+                  onChange={(e) => handleChange(element.id, e.target.value)}
+                  className="w-full rounded-lg border border-border/70 bg-background px-3 py-2.5 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground/60"
+                />
+                {element.extraAttributes?.helperText ? (
+                  <p className="text-xs text-muted-foreground">
+                    {String(element.extraAttributes.helperText)}
+                  </p>
+                ) : null}
+                {error ? (
+                  <p className="text-xs text-destructive">{error}</p>
+                ) : null}
+              </div>
+            );
+          }
+          case "EmailField":
+            return (
+              <div key={element.id} className="space-y-1.5">
+                <label className="text-sm font-medium text-foreground">
+                  {label}
+                  {required ? <span className="ml-1 text-primary">*</span> : null}
+                </label>
+                <div className="flex items-center gap-2">
+                  <Mail className="size-4 shrink-0 text-primary" />
+                  <input
+                    type="email"
+                    placeholder={readText(
+                      element,
+                      "placeholder",
+                      "name@example.com",
+                    )}
+                    value={String(formValues[element.id] ?? "")}
+                    onChange={(e) => handleChange(element.id, e.target.value)}
+                    className="h-10 w-full rounded-lg border border-border/70 bg-background px-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground/60"
+                  />
+                </div>
+                {element.extraAttributes?.helperText ? (
+                  <p className="text-xs text-muted-foreground">
+                    {String(element.extraAttributes.helperText)}
+                  </p>
+                ) : null}
+                {error ? (
+                  <p className="text-xs text-destructive">{error}</p>
+                ) : null}
+              </div>
+            );
+          case "PhoneField":
+            return (
+              <div key={element.id} className="space-y-1.5">
+                <label className="text-sm font-medium text-foreground">
+                  {label}
+                  {required ? <span className="ml-1 text-primary">*</span> : null}
+                </label>
+                <div className="flex items-center gap-2">
+                  <Phone className="size-4 shrink-0 text-primary" />
+                  <input
+                    type="tel"
+                    placeholder={readText(
+                      element,
+                      "placeholder",
+                      "+1 (555) 000-0000",
+                    )}
+                    value={String(formValues[element.id] ?? "")}
+                    onChange={(e) => handleChange(element.id, e.target.value)}
+                    className="h-10 w-full rounded-lg border border-border/70 bg-background px-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground/60"
+                  />
+                </div>
+                {element.extraAttributes?.helperText ? (
+                  <p className="text-xs text-muted-foreground">
+                    {String(element.extraAttributes.helperText)}
+                  </p>
+                ) : null}
+                {error ? (
+                  <p className="text-xs text-destructive">{error}</p>
+                ) : null}
+              </div>
+            );
+          case "URLField":
+            return (
+              <div key={element.id} className="space-y-1.5">
+                <label className="text-sm font-medium text-foreground">
+                  {label}
+                  {required ? <span className="ml-1 text-primary">*</span> : null}
+                </label>
+                <div className="flex items-center gap-2">
+                  <Link2 className="size-4 shrink-0 text-primary" />
+                  <input
+                    type="url"
+                    placeholder={readText(
+                      element,
+                      "placeholder",
+                      "https://example.com",
+                    )}
+                    value={String(formValues[element.id] ?? "")}
+                    onChange={(e) => handleChange(element.id, e.target.value)}
+                    className="h-10 w-full rounded-lg border border-border/70 bg-background px-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground/60"
+                  />
+                </div>
+                {element.extraAttributes?.helperText ? (
+                  <p className="text-xs text-muted-foreground">
+                    {String(element.extraAttributes.helperText)}
+                  </p>
+                ) : null}
+                {error ? (
+                  <p className="text-xs text-destructive">{error}</p>
+                ) : null}
+              </div>
+            );
+          case "RatingField": {
+            const maxRating = Math.min(
+              10,
+              Math.max(3, Number(element.extraAttributes?.maxRating ?? 5) || 5),
+            );
+            const currentRating = Number(formValues[element.id] ?? 0) || 0;
+            return (
+              <div key={element.id} className="space-y-2">
+                <label className="text-sm font-medium text-foreground">
+                  {label}
+                  {required ? <span className="ml-1 text-primary">*</span> : null}
+                </label>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {Array.from({ length: maxRating }, (_, idx) => {
+                    const ratingValue = idx + 1;
+                    const active = ratingValue <= currentRating;
+                    return (
+                      <button
+                        key={ratingValue}
+                        type="button"
+                        onClick={() =>
+                          handleChange(
+                            element.id,
+                            currentRating === ratingValue
+                              ? ""
+                              : String(ratingValue),
+                          )
+                        }
+                        aria-label={`Rate ${ratingValue} out of ${maxRating}`}
+                        className={`flex size-9 cursor-pointer items-center justify-center rounded-lg border transition-colors ${
+                          active
+                            ? "border-primary bg-primary/15 text-primary"
+                            : "border-border/70 bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                        }`}
+                      >
+                        <Star
+                          className={`size-4 ${active ? "fill-primary" : ""}`}
+                        />
+                      </button>
+                    );
+                  })}
+                  {currentRating > 0 ? (
+                    <span className="ml-2 font-mono text-xs text-muted-foreground">
+                      {currentRating} / {maxRating}
+                    </span>
+                  ) : null}
+                </div>
+                {element.extraAttributes?.helperText ? (
+                  <p className="text-xs text-muted-foreground">
+                    {String(element.extraAttributes.helperText)}
+                  </p>
+                ) : null}
+                {error ? (
+                  <p className="text-xs text-destructive">{error}</p>
+                ) : null}
+              </div>
             );
           }
           case "TextField":
