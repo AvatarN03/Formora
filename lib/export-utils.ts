@@ -1,0 +1,70 @@
+export function sanitizeSpreadsheetCell(value: string) {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
+export function escapeCsv(value: string) {
+  const safe = sanitizeSpreadsheetCell(value);
+  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+}
+
+export function escapeXml(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
+}
+
+export function createExcelWorkbook(
+  sheetName: string,
+  header: string[],
+  rows: string[][],
+) {
+  const columns = header
+    .map((value) => `<Column ss:Width="${Math.min(260, Math.max(110, value.length * 8 + 32))}"/>`)
+    .join("");
+  const headerRow = `<Row ss:StyleID="Header">${header
+    .map((value) => `<Cell><Data ss:Type="String">${escapeXml(sanitizeSpreadsheetCell(value))}</Data></Cell>`)
+    .join("")}</Row>`;
+  const bodyRows = rows
+    .map(
+      (row) => `<Row>${row
+        .map((value) => `<Cell><Data ss:Type="String">${escapeXml(sanitizeSpreadsheetCell(value))}</Data></Cell>`)
+        .join("")}</Row>`,
+    )
+    .join("");
+
+  return `<?xml version="1.0"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+  xmlns:o="urn:schemas-microsoft-com:office:office"
+  xmlns:x="urn:schemas-microsoft-com:office:excel"
+  xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+  <Styles>
+    <Style ss:ID="Default" ss:Name="Normal">
+      <Alignment ss:Vertical="Center"/>
+      <Font ss:FontName="Aptos" ss:Size="10"/>
+    </Style>
+    <Style ss:ID="Header">
+      <Font ss:FontName="Aptos Display" ss:Size="10" ss:Bold="1" ss:Color="#FFFFFF"/>
+      <Interior ss:Color="#D96445" ss:Pattern="Solid"/>
+      <Alignment ss:Vertical="Center"/>
+    </Style>
+  </Styles>
+  <Worksheet ss:Name="${escapeXml(sheetName)}">
+    <Table>
+      ${columns}
+      ${headerRow}
+      ${bodyRows}
+    </Table>
+    <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+      <FreezePanes/>
+      <FrozenNoSplit/>
+      <SplitHorizontal>1</SplitHorizontal>
+      <TopRowBottomPane>1</TopRowBottomPane>
+      <ActivePane>2</ActivePane>
+    </WorksheetOptions>
+  </Worksheet>
+</Workbook>`;
+}
