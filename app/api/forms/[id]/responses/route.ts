@@ -66,8 +66,13 @@ function formatValue(value: unknown) {
   return String(value);
 }
 
+function sanitizeSpreadsheetCell(value: string) {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
 function escapeCsv(value: string) {
-  return /[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value;
+  const safe = sanitizeSpreadsheetCell(value);
+  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
 function escapeXml(value: string) {
@@ -88,12 +93,12 @@ function createExcelWorkbook(
     .map((value) => `<Column ss:Width="${Math.min(260, Math.max(110, value.length * 8 + 32))}"/>`)
     .join("");
   const headerRow = `<Row ss:StyleID="Header">${header
-    .map((value) => `<Cell><Data ss:Type="String">${escapeXml(value)}</Data></Cell>`)
+    .map((value) => `<Cell><Data ss:Type="String">${escapeXml(sanitizeSpreadsheetCell(value))}</Data></Cell>`)
     .join("")}</Row>`;
   const bodyRows = rows
     .map(
       (row) => `<Row>${row
-        .map((value) => `<Cell><Data ss:Type="String">${escapeXml(value)}</Data></Cell>`)
+        .map((value) => `<Cell><Data ss:Type="String">${escapeXml(sanitizeSpreadsheetCell(value))}</Data></Cell>`)
         .join("")}</Row>`,
     )
     .join("");

@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 
 interface UnsavedChangesGuardProps {
   hasUnsavedChanges: boolean;
@@ -61,10 +62,17 @@ export function useUnsavedChangesGuard({
     setIsSaving(true);
     try {
       await onSave();
-      window.location.href = pendingUrl;
+      const targetUrl = pendingUrl;
+      setPendingUrl(null);
+      window.location.href = targetUrl;
+    } catch (error) {
+      toast.add({
+        title: "Unable to save changes",
+        description: error instanceof Error ? error.message : "Please try again.",
+        type: "error",
+      });
     } finally {
       setIsSaving(false);
-      setPendingUrl(null);
     }
   };
 

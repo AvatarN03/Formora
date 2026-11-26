@@ -25,6 +25,7 @@ import {
   useUnsavedChangesGuard,
 } from "@/components/builder/UnsavedChangesGuard";
 import { cn } from "cn";
+import { toast } from "@/components/ui/toast";
 
 function readFormElements(content: string): FormElementInstance[] {
   const parsed: unknown = JSON.parse(content);
@@ -101,6 +102,12 @@ const FormBuilder = ({ form }: { form: Form }) => {
       setFormName(savedName);
       setDraftName(savedName);
       setIsEditingName(false);
+    } catch (error) {
+      toast.add({
+        title: "Unable to rename form",
+        description: error instanceof Error ? error.message : "Please try again.",
+        type: "error",
+      });
     } finally {
       setIsSavingName(false);
     }
@@ -122,11 +129,7 @@ const FormBuilder = ({ form }: { form: Form }) => {
         onClose={() => setPublishedUrl(null)}
       />
 
-      <DragDropProvider
-        onDragEnd={(event) => {
-          console.log("Dragged element:", event);
-        }}
-      >
+      <DragDropProvider>
         <main data-builder className="flex min-h-screen flex-col bg-background text-foreground">
           <nav className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-md">
             <div className="mx-auto flex w-full max-w-[96rem] flex-wrap items-center justify-between gap-4 px-5 py-3 sm:px-6 lg:px-10">

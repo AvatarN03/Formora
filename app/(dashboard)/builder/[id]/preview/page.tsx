@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { ArrowLeft, CheckSquare, CircleDot, Hash, List, Tag } from "lucide-react";
 
 import { getFormById } from "@/actions/form";
@@ -185,7 +186,15 @@ function parseContent(content: string): FormElementInstance[] {
 
 export default async function FormPreviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const form = await getFormById(id);
+  let form;
+  try {
+    form = await getFormById(id);
+  } catch (error) {
+    if (error instanceof Error && error.message === "Form not found") {
+      notFound();
+    }
+    throw error;
+  }
   const elements = parseContent(form.content);
 
   return (

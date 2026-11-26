@@ -10,6 +10,30 @@ import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
 import { formSchema, type FormValues } from "@/schemas/form";
 
+function parseFormId(id: string) {
+  const formId = Number(id);
+  if (!Number.isSafeInteger(formId) || formId <= 0) {
+    throw new Error("Form not found");
+  }
+  return formId;
+}
+
+function isUniqueConstraintError(error: unknown) {
+  if (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  ) {
+    return true;
+  }
+
+  return Boolean(
+    error &&
+      typeof error === "object" &&
+      "code" in error &&
+      error.code === "23505",
+  );
+}
+
 export async function getFormStats(userId: string) {
   const { userId: authenticatedUserId } = await auth();
 
@@ -70,39 +94,47 @@ export const createForm = async (data: FormValues) => {
     throw new Error("Invalid form data");
   }
 
-  const form = await prisma.form.create({
-    data: {
-      userId,
-      name: data.name,
-      description: data.description ?? "",
-    },
-  });
+  try {
+    const form = await prisma.form.create({
+      data: {
+        userId,
+        name: data.name,
+        description: data.description ?? "",
+      },
+    });
 
-  if (!form) {
-    throw new Error("Failed to create form");
+    if (!form) {
+      throw new Error("Failed to create form");
+    }
+
+    revalidatePath("/console");
+    return form.id;
+  } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      throw new Error("A form with this name already exists.");
+    }
+    throw error;
   }
-
-  revalidatePath("/console");
-  return form.id;
 }
 
 
 export const getFormById = async (id: string) => {
   const { userId } = await auth();
 
-    if (!userId) {
-        throw new Error("Unauthorized");
-    }
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
 
-    const form = await prisma.form.findUnique({
-        where: { id: Number(id), userId },
-    });
+  const formId = parseFormId(id);
+  const form = await prisma.form.findUnique({
+    where: { id: formId, userId },
+  });
 
-    if (!form) {
-        throw new Error("Form not found");
-    }
+  if (!form) {
+    throw new Error("Form not found");
+  }
 
-    return form;
+  return form;
 };
 
 export const getFormResponses = async (id: string) => {
@@ -112,10 +144,7 @@ export const getFormResponses = async (id: string) => {
     throw new Error("Unauthorized");
   }
 
-  const formId = Number(id);
-  if (!Number.isInteger(formId) || formId < 1) {
-    throw new Error("Form not found");
-  }
+  const formId = parseFormId(id);
 
   const forms = await prisma.$queryRaw<
     Array<{
@@ -191,18 +220,26 @@ export const updateFormName = async (id: string, name: string) => {
     throw new Error("Unauthorized");
   }
 
+  const formId = parseFormId(id);
   const trimmedName = name.trim();
   if (!trimmedName) {
     throw new Error("Form name is required");
   }
 
-  const form = await prisma.form.updateMany({
-    where: { id: Number(id), userId },
-    data: { name: trimmedName },
-  });
+  try {
+    const form = await prisma.form.updateMany({
+      where: { id: formId, userId },
+      data: { name: trimmedName },
+    });
 
-  if (form.count === 0) {
-    throw new Error("Form not found");
+    if (form.count === 0) {
+      throw new Error("Form not found");
+    }
+  } catch (error) {
+    if (isUniqueConstraintError(error)) {
+      throw new Error("A form with this name already exists.");
+    }
+    throw error;
   }
 
   revalidatePath(`/builder/${id}`);
@@ -224,10 +261,11 @@ export const updateFormResponsePolicy = async (
     throw new Error("Invalid response policy");
   }
 
+  const formId = parseFormId(id);
   const result = await prisma.$executeRaw`
     UPDATE "Form"
     SET "responsePolicy" = CAST(${responsePolicy} AS "ResponsePolicy")
-    WHERE "id" = ${Number(id)} AND "userId" = ${userId}
+    WHERE "id" = ${formId} AND "userId" = ${userId}
   `;
 
   if (result === 0) {
@@ -249,10 +287,11 @@ export const updateFormRateLimit = async (id: string, rateLimitPerHour: number) 
     throw new Error("Invalid rate limit");
   }
 
+  const formId = parseFormId(id);
   const result = await prisma.$executeRaw`
     UPDATE "Form"
     SET "rateLimitPerHour" = ${rateLimitPerHour}
-    WHERE "id" = ${Number(id)} AND "userId" = ${userId}
+    WHERE "id" = ${formId} AND "userId" = ${userId}
   `;
 
   if (result === 0) {
@@ -510,10 +549,11 @@ export const saveFormContent = async (id: string, content: string) => {
     throw new Error("Unauthorized");
   }
 
+  const formId = parseFormId(id);
   validateContent(content);
 
   const result = await prisma.form.updateMany({
-    where: { id: Number(id), userId },
+    where: { id: formId, userId },
     data: { content },
   });
 
@@ -532,11 +572,12 @@ export const publishForm = async (id: string, content: string) => {
     throw new Error("Unauthorized");
   }
 
+  const formId = parseFormId(id);
   validateContent(content, true);
 
   const shareURL = await prisma.$transaction(async (tx) => {
     const form = await tx.form.findFirst({
-      where: { id: Number(id), userId },
+      where: { id: formId, userId },
       select: { id: true, shareURL: true },
     });
 
@@ -858,19 +899,7 @@ export const submitForm = async (
     revalidatePath("/console");
     return result;
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
-      return { duplicate: true };
-    }
-
-    if (
-      error &&
-      typeof error === "object" &&
-      "code" in error &&
-      error.code === "23505"
-    ) {
+    if (isUniqueConstraintError(error)) {
       return { duplicate: true };
     }
 

@@ -38,6 +38,16 @@ function readOptions(element: FormElementInstance): string[] {
   return options.length > 0 ? options : ["Option 1", "Option 2"];
 }
 
+function readCheckboxOptions(element: FormElementInstance): string[] {
+  const value = element.extraAttributes?.options;
+  return Array.isArray(value)
+    ? value
+        .filter((option): option is string => typeof option === "string")
+        .map((option) => option.trim())
+        .filter(Boolean)
+    : [];
+}
+
 function parseDateValue(value: unknown) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return undefined;
   const [year, month, day] = value.split("-").map(Number);
@@ -360,8 +370,8 @@ export default function FormSubmitComponent({
                           <SelectValue placeholder="Select an option..." />
                         </SelectTrigger>
                         <SelectContent>
-                        {options.map((opt) => (
-                          <SelectItem key={opt} value={opt}>
+                        {options.map((opt, idx) => (
+                          <SelectItem key={`${opt}-${idx}`} value={opt}>
                             {opt}
                           </SelectItem>
                         ))}
@@ -401,9 +411,8 @@ export default function FormSubmitComponent({
                   </div>
                 );
               case "Checkbox": {
-                const rawOptions = element.extraAttributes?.options;
-                const hasOptions = Array.isArray(rawOptions) && rawOptions.length > 0;
-                const options = hasOptions ? (rawOptions as string[]) : [];
+                const options = readCheckboxOptions(element);
+                const hasOptions = options.length > 0;
 
                 if (hasOptions) {
                   const selected = Array.isArray(formValues[element.id])
@@ -418,9 +427,9 @@ export default function FormSubmitComponent({
                         {required ? <span className="ml-1 text-primary">*</span> : null}
                       </legend>
                       <div className="space-y-1.5 pl-6">
-                        {options.map((opt) => (
+                        {options.map((opt, idx) => (
                           <label
-                            key={opt}
+                            key={`${opt}-${idx}`}
                             className="flex cursor-pointer items-center gap-2.5 text-sm text-muted-foreground hover:text-foreground"
                           >
                             <Checkbox
@@ -483,9 +492,9 @@ export default function FormSubmitComponent({
                       onValueChange={(value) => handleInputChange(element.id, value)}
                       className="space-y-1.5 pl-6"
                     >
-                      {options.map((opt) => (
+                      {options.map((opt, idx) => (
                         <label
-                          key={opt}
+                          key={`${opt}-${idx}`}
                           className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
                         >
                           <RadioGroupItem value={opt} aria-label={opt} />

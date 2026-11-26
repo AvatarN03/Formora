@@ -52,8 +52,14 @@ export default function CreateForm() {
       if (formId) {
         router.push(`/builder/${formId}`);
       }
-    } catch {
-      toast.add({ title: "Failed to create form. Please try again.", type: "error" });
+    } catch (error) {
+      toast.add({
+        title:
+          error instanceof Error && error.message
+            ? error.message
+            : "Failed to create form. Please try again.",
+        type: "error",
+      });
     }
   }
 
