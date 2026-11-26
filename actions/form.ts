@@ -145,55 +145,38 @@ export const getFormResponses = async (id: string) => {
   }
 
   const formId = parseFormId(id);
-
-  const forms = await prisma.$queryRaw<
-    Array<{
-      id: number;
-      name: string;
-      content: string;
-      visits: number;
-      submissions: number;
-      shareURL: string;
-      published: boolean;
-    }>
-  >`
-    SELECT "id", "name", "content", "visits", "submissions", "shareURL", "published"
-    FROM "Form"
-    WHERE "id" = ${formId} AND "userId" = ${userId}
-    LIMIT 1
-  `;
-  const form = forms[0];
+  const form = await prisma.form.findFirst({
+    where: { id: formId, userId },
+    select: {
+      id: true,
+      name: true,
+      content: true,
+      publishedContent: true,
+      visits: true,
+      submissions: true,
+      shareURL: true,
+      published: true,
+      formSubmissions: {
+        orderBy: { createdAt: "desc" },
+        select: {
+          id: true,
+          content: true,
+          createdAt: true,
+          ipHash: true,
+          locationLabel: true,
+        },
+      },
+    },
+  });
 
   if (!form) {
     throw new Error("Form not found");
   }
 
-  const hasLocationColumn = await hasSubmissionLocationColumn();
-  const formSubmissions = hasLocationColumn
-    ? await prisma.$queryRaw<
-        Array<{
-          id: number;
-          content: string;
-          createdAt: Date;
-          ipHash: string | null;
-          locationLabel: string | null;
-        }>
-      >`
-        SELECT "id", "content", "createdAt", "ipHash", "locationLabel"
-        FROM "FormSubmission"
-        WHERE "formId" = ${form.id}
-        ORDER BY "createdAt" DESC
-      `
-    : await prisma.$queryRaw<
-        Array<{ id: number; content: string; createdAt: Date; ipHash: string | null }>
-      >`
-        SELECT "id", "content", "createdAt", "ipHash"
-        FROM "FormSubmission"
-        WHERE "formId" = ${form.id}
-        ORDER BY "createdAt" DESC
-      `.then((rows) => rows.map((row) => ({ ...row, locationLabel: null })));
-
-  return { ...form, formSubmissions };
+  return {
+    ...form,
+    content: form.publishedContent ?? form.content,
+  };
 };
 
 export const getPublishedFormByShareURL = async (shareURL: string) => {
@@ -262,13 +245,12 @@ export const updateFormResponsePolicy = async (
   }
 
   const formId = parseFormId(id);
-  const result = await prisma.$executeRaw`
-    UPDATE "Form"
-    SET "responsePolicy" = CAST(${responsePolicy} AS "ResponsePolicy")
-    WHERE "id" = ${formId} AND "userId" = ${userId}
-  `;
+  const result = await prisma.form.updateMany({
+    where: { id: formId, userId },
+    data: { responsePolicy },
+  });
 
-  if (result === 0) {
+  if (result.count === 0) {
     throw new Error("Form not found");
   }
 
@@ -288,13 +270,12 @@ export const updateFormRateLimit = async (id: string, rateLimitPerHour: number) 
   }
 
   const formId = parseFormId(id);
-  const result = await prisma.$executeRaw`
-    UPDATE "Form"
-    SET "rateLimitPerHour" = ${rateLimitPerHour}
-    WHERE "id" = ${formId} AND "userId" = ${userId}
-  `;
+  const result = await prisma.form.updateMany({
+    where: { id: formId, userId },
+    data: { rateLimitPerHour },
+  });
 
-  if (result === 0) {
+  if (result.count === 0) {
     throw new Error("Form not found");
   }
 
@@ -587,7 +568,11 @@ export const publishForm = async (id: string, content: string) => {
 
     await tx.form.update({
       where: { id: form.id },
-      data: { content, published: true },
+      data: {
+        content,
+        publishedContent: content,
+        published: true,
+      },
     });
 
     return form.shareURL;
@@ -614,9 +599,16 @@ function getClientIpHash(requestHeaders: Headers) {
 }
 
 function getClientIp(requestHeaders: Headers) {
+  const platformIp =
+    requestHeaders.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    requestHeaders.get("cf-connecting-ip")?.trim() ||
+    requestHeaders.get("x-real-ip")?.trim();
+
+  if (platformIp) return platformIp;
+  if (process.env.TRUST_PROXY_IP_HEADERS === "false") return null;
+
   const forwardedFor = requestHeaders.get("x-forwarded-for");
-  const forwardedIp = forwardedFor?.split(",")[0]?.trim();
-  return forwardedIp || requestHeaders.get("x-real-ip")?.trim() || null;
+  return forwardedFor?.split(",")[0]?.trim() || null;
 }
 
 function isPublicIp(ip: string) {
@@ -686,11 +678,12 @@ async function getClientLocationLabel(requestHeaders: Headers) {
   const ip = getClientIp(requestHeaders);
   if (!ip) return process.env.NODE_ENV === "development" ? "Local/private network" : null;
   if (!isPublicIp(ip)) return "Local/private network";
+  if (process.env.ENABLE_EXTERNAL_IP_GEO !== "true") return null;
 
   try {
     const response = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/json/`, {
       cache: "no-store",
-      signal: AbortSignal.timeout(1500),
+      signal: AbortSignal.timeout(800),
     });
     if (!response.ok) return null;
 
@@ -705,20 +698,6 @@ async function getClientLocationLabel(requestHeaders: Headers) {
   } catch {
     return null;
   }
-}
-
-async function hasSubmissionLocationColumn() {
-  const result = await prisma.$queryRaw<Array<{ exists: boolean }>>`
-    SELECT EXISTS(
-      SELECT 1
-      FROM information_schema.columns
-      WHERE table_schema = current_schema()
-        AND table_name = 'FormSubmission'
-        AND column_name = 'locationLabel'
-    ) AS "exists"
-  `;
-
-  return Boolean(result[0]?.exists);
 }
 
 const browserTokenCookieName = "formora_browser_token";
@@ -767,28 +746,24 @@ export const getSubmissionStatus = async (shareURL: string) => {
   const browserToken = readSignedBrowserToken(cookieStore);
   if (!browserToken) return { alreadySubmitted: false };
 
-  const forms = await prisma.$queryRaw<Array<{ id: number; responsePolicy: string }>>`
-    SELECT "id", "responsePolicy"::text AS "responsePolicy"
-    FROM "Form"
-    WHERE "shareURL" = ${shareURL} AND "published" = true
-    LIMIT 1
-  `;
-  const form = forms[0];
+  const form = await prisma.form.findFirst({
+    where: { shareURL, published: true },
+    select: { id: true, responsePolicy: true },
+  });
 
   if (!form || form.responsePolicy !== "ONE_PER_BROWSER") {
     return { alreadySubmitted: false };
   }
 
-  const matches = await prisma.$queryRaw<Array<{ exists: boolean }>>`
-    SELECT EXISTS(
-      SELECT 1
-      FROM "FormSubmission"
-      WHERE "formId" = ${form.id}
-        AND "browserTokenHash" = ${hashSubmissionKey(browserToken)}
-    ) AS "exists"
-  `;
+  const existing = await prisma.formSubmission.findFirst({
+    where: {
+      formId: form.id,
+      browserTokenHash: hashSubmissionKey(browserToken),
+    },
+    select: { id: true },
+  });
 
-  return { alreadySubmitted: Boolean(matches[0]?.exists) };
+  return { alreadySubmitted: Boolean(existing) };
 };
 
 export const submitForm = async (
@@ -806,52 +781,45 @@ export const submitForm = async (
     throw new Error("Invalid submission key");
   }
 
-  const forms = await prisma.$queryRaw<
-    Array<{
-      id: number;
-      content: string;
-      responsePolicy: "UNLIMITED" | "ONE_PER_BROWSER";
-      rateLimitPerHour: number;
-    }>
-  >`
-    SELECT "id", "content", "responsePolicy"::text AS "responsePolicy", "rateLimitPerHour"
-    FROM "Form"
-    WHERE "shareURL" = ${shareURL} AND "published" = true
-    LIMIT 1
-  `;
-  const form = forms[0];
+  const form = await prisma.form.findFirst({
+    where: { shareURL, published: true },
+    select: {
+      id: true,
+      content: true,
+      publishedContent: true,
+      responsePolicy: true,
+      rateLimitPerHour: true,
+    },
+  });
 
   if (!form) {
     throw new Error("Form not found");
   }
 
-  const validatedContent = validateSubmission(form.content, content);
+  const activeFormContent = form.publishedContent ?? form.content;
+  const validatedContent = validateSubmission(activeFormContent, content);
   const submissionKeyHash = hashSubmissionKey(submissionKey);
   const requestHeaders = await headers();
   const ipHash = getClientIpHash(requestHeaders);
   const locationLabel = await getClientLocationLabel(requestHeaders);
-  const hasLocationColumn = await hasSubmissionLocationColumn();
 
-  const existingSubmission = await prisma.$queryRaw<Array<{ id: number }>>`
-    SELECT "id"
-    FROM "FormSubmission"
-    WHERE "formId" = ${form.id} AND "submissionKeyHash" = ${submissionKeyHash}
-    LIMIT 1
-  `;
-  if (existingSubmission[0]) {
+  const existingSubmission = await prisma.formSubmission.findFirst({
+    where: { formId: form.id, submissionKeyHash },
+    select: { id: true },
+  });
+  if (existingSubmission) {
     return { duplicate: true };
   }
 
   if (ipHash && form.rateLimitPerHour > 0) {
     const windowStart = new Date(Date.now() - 60 * 60 * 1000);
-    const recentCounts = await prisma.$queryRaw<Array<{ count: number | bigint }>>`
-      SELECT COUNT(*)::int AS "count"
-      FROM "FormSubmission"
-      WHERE "formId" = ${form.id}
-        AND "ipHash" = ${ipHash}
-        AND "createdAt" >= ${windowStart}
-    `;
-    const recentSubmissions = Number(recentCounts[0]?.count ?? 0);
+    const recentSubmissions = await prisma.formSubmission.count({
+      where: {
+        formId: form.id,
+        ipHash,
+        createdAt: { gte: windowStart },
+      },
+    });
 
     if (recentSubmissions >= form.rateLimitPerHour) {
       throw new Error("This form has reached its hourly response limit for your network. Please try again later.");
@@ -866,33 +834,24 @@ export const submitForm = async (
 
   try {
     const result = await prisma.$transaction(async (tx) => {
-      const submissions = hasLocationColumn
-        ? await tx.$queryRaw<Array<{ id: number }>>`
-            INSERT INTO "FormSubmission" (
-              "formId", "content", "submissionKeyHash", "browserTokenHash", "ipHash", "locationLabel"
-            )
-            VALUES (
-              ${form.id}, ${validatedContent}, ${submissionKeyHash}, ${browserTokenHash}, ${ipHash}, ${locationLabel}
-            )
-            RETURNING "id"
-          `
-        : await tx.$queryRaw<Array<{ id: number }>>`
-            INSERT INTO "FormSubmission" (
-              "formId", "content", "submissionKeyHash", "browserTokenHash", "ipHash"
-            )
-            VALUES (
-              ${form.id}, ${validatedContent}, ${submissionKeyHash}, ${browserTokenHash}, ${ipHash}
-            )
-            RETURNING "id"
-          `;
+      const submission = await tx.formSubmission.create({
+        data: {
+          formId: form.id,
+          content: validatedContent,
+          submissionKeyHash,
+          browserTokenHash,
+          ipHash,
+          locationLabel,
+        },
+        select: { id: true },
+      });
 
-      await tx.$executeRaw`
-        UPDATE "Form"
-        SET "submissions" = "submissions" + 1
-        WHERE "id" = ${form.id}
-      `;
+      await tx.form.update({
+        where: { id: form.id },
+        data: { submissions: { increment: 1 } },
+      });
 
-      return { duplicate: false, submissionId: submissions[0].id };
+      return { duplicate: false, submissionId: submission.id };
     });
 
     revalidatePath(`/forms/${form.id}`);

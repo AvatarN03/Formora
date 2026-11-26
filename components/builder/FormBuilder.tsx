@@ -59,12 +59,16 @@ const FormBuilder = ({ form }: { form: Form }) => {
 
   // Track "saved snapshot" to detect unsaved changes
   const [savedContent, setSavedContent] = useState(form.content);
+  const [publishedContent, setPublishedContent] = useState(
+    form.publishedContent ?? form.content,
+  );
   const [elements, setElements] = useState<FormElementInstance[]>(() =>
     readFormElements(form.content),
   );
 
   const currentContent = JSON.stringify(elements);
   const hasUnsavedChanges = currentContent !== savedContent;
+  const hasUnpublishedChanges = isPublished && currentContent !== publishedContent;
 
   /* ── Save helper (also used by unsaved-changes guard) ── */
   const handleSave = useCallback(async () => {
@@ -248,12 +252,14 @@ const FormBuilder = ({ form }: { form: Form }) => {
                   />
                 </ButtonGroup>
 
-                {!isPublished && (
+                {(!isPublished || hasUnpublishedChanges) && (
                   <PublishFormBtn
                     formId={String(form.id)}
                     elements={elements}
+                    isRepublish={isPublished}
                     onPublished={(publicURL) => {
                       setSavedContent(currentContent);
+                      setPublishedContent(currentContent);
                       setIsPublished(true);
                       setPublishedUrl(publicURL);
                     }}

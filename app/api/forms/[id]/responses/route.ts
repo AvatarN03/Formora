@@ -157,6 +157,7 @@ export async function GET(
     select: {
       name: true,
       content: true,
+      publishedContent: true,
       formSubmissions: {
         orderBy: { createdAt: "asc" },
         select: { content: true, createdAt: true },
@@ -168,7 +169,7 @@ export async function GET(
     return new NextResponse("Form not found", { status: 404 });
   }
 
-  const columns = getResponseColumns(form.content);
+  const columns = getResponseColumns(form.publishedContent ?? form.content);
   const header = ["Submitted at", ...columns.map((column) => column.label)];
   const rows = form.formSubmissions.map((submission) => {
     const response = parseResponse(submission.content);

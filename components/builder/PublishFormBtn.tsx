@@ -21,10 +21,12 @@ import { toast } from "@/components/ui/toast";
 export default function PublishFormBtn({
   formId,
   elements,
+  isRepublish = false,
   onPublished,
 }: {
   formId: string;
   elements: FormElementInstance[];
+  isRepublish?: boolean;
   onPublished?: (publicURL: string) => void;
 }) {
   const [isPublishing, setIsPublishing] = useState(false);
@@ -63,15 +65,16 @@ export default function PublishFormBtn({
         disabled={isPublishing}
       >
         <Globe className="size-3.5" />
-        <span>Publish</span>
+        <span>{isRepublish ? "Republish" : "Publish"}</span>
       </Button>
 
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Publish this form?</AlertDialogTitle>
+          <AlertDialogTitle>{isRepublish ? "Republish this form?" : "Publish this form?"}</AlertDialogTitle>
           <AlertDialogDescription>
-            Anyone with the public link will be able to open this form and
-            submit a response.
+            {isRepublish
+              ? "Your latest saved or draft changes will go live at the public link immediately."
+              : "Anyone with the public link will be able to open this form and submit a response."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -83,7 +86,7 @@ export default function PublishFormBtn({
                 Publishing...
               </>
             ) : (
-              "Publish form"
+              isRepublish ? "Republish form" : "Publish form"
             )}
           </AlertDialogAction>
         </AlertDialogFooter>

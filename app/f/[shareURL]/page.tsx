@@ -37,7 +37,7 @@ export default async function PublicFormPage({
         name={form.name}
         description={form.description}
         responsePolicy={form.responsePolicy ?? "ONE_PER_BROWSER"}
-        content={parseContent(form.content)}
+        content={parseContent(form.publishedContent ?? form.content)}
       />
     </main>
   );

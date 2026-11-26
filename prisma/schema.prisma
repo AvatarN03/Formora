@@ -19,9 +19,10 @@ model Form {
   published   Boolean  @default(false)
   responsePolicy ResponsePolicy @default(ONE_PER_BROWSER)
   rateLimitPerHour Int @default(5)
-  name        String
-  description String   @default("")
-  content     String   @default("[]")
+  name             String
+  description      String   @default("")
+  content          String   @default("[]")
+  publishedContent String?
 
   visits      Int @default(0)
   submissions Int @default(0)
@@ -43,7 +44,7 @@ model FormSubmission {
   ipHash             String?
   locationLabel      String?
 
-  form Form @relation(fields: [formId], references: [id])
+  form Form @relation(fields: [formId], references: [id], onDelete: Cascade)
 
   @@unique([formId, submissionKeyHash])
   @@unique([formId, browserTokenHash])
