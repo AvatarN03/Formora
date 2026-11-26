@@ -1,9 +1,11 @@
 "use client";
 
-import { useTheme } from "next-themes";
+// new hook learn from react
 import { useSyncExternalStore } from "react";
 
-const emptySubscribe = () => () => {};
+import { useTheme } from "next-themes";
+
+const emptySubscribe = () => () => { };
 
 export function useAuthAppearance() {
   const { resolvedTheme } = useTheme();
