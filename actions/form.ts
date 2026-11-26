@@ -230,6 +230,119 @@ export const updateFormName = async (id: string, name: string) => {
   return trimmedName;
 };
 
+export const updateFormDescription = async (id: string, description: string) => {
+  const { userId } = await auth();
+
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const formId = parseFormId(id);
+  const trimmedDescription = description.trim();
+
+  const result = await prisma.form.updateMany({
+    where: { id: formId, userId },
+    data: { description: trimmedDescription },
+  });
+
+  if (result.count === 0) {
+    throw new Error("Form not found");
+  }
+
+  revalidatePath(`/builder/${id}`);
+  revalidatePath(`/builder/${id}/preview`);
+  revalidatePath("/console");
+  return trimmedDescription;
+};
+
+export const unpublishForm = async (id: string) => {
+  const { userId } = await auth();
+
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const formId = parseFormId(id);
+  const result = await prisma.form.updateMany({
+    where: { id: formId, userId },
+    data: { published: false },
+  });
+
+  if (result.count === 0) {
+    throw new Error("Form not found");
+  }
+
+  revalidatePath(`/builder/${id}`);
+  revalidatePath(`/builder/${id}/preview`);
+  revalidatePath(`/forms/${id}`);
+  revalidatePath("/console");
+};
+
+export const deleteForm = async (id: string) => {
+  const { userId } = await auth();
+
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const formId = parseFormId(id);
+  const result = await prisma.form.deleteMany({
+    where: { id: formId, userId },
+  });
+
+  if (result.count === 0) {
+    throw new Error("Form not found");
+  }
+
+  revalidatePath("/console");
+};
+
+export const duplicateForm = async (id: string) => {
+  const { userId } = await auth();
+
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const formId = parseFormId(id);
+  const source = await prisma.form.findFirst({
+    where: { id: formId, userId },
+  });
+
+  if (!source) {
+    throw new Error("Form not found");
+  }
+
+  const existingForms = await prisma.form.findMany({
+    where: { userId },
+    select: { name: true },
+  });
+  const existingNames = new Set(existingForms.map((item) => item.name));
+
+  let copyName = `${source.name} (Copy)`;
+  let suffix = 2;
+  while (existingNames.has(copyName)) {
+    copyName = `${source.name} (Copy ${suffix})`;
+    suffix += 1;
+  }
+
+  const created = await prisma.form.create({
+    data: {
+      userId,
+      name: copyName,
+      description: source.description,
+      content: source.content,
+      responsePolicy: source.responsePolicy,
+      rateLimitPerHour: source.rateLimitPerHour,
+      published: false,
+    },
+    select: { id: true },
+  });
+
+  revalidatePath("/console");
+  return created.id;
+};
+
 export const updateFormResponsePolicy = async (
   id: string,
   responsePolicy: "UNLIMITED" | "ONE_PER_BROWSER",

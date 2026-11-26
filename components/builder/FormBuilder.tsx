@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import type { Form } from "@prisma/client";
-import { ArrowLeft, Check, Pencil, X } from "lucide-react";
+import { ArrowLeft, Check, EyeOff, FileText, Pencil, X } from "lucide-react";
 import { DragDropProvider } from "@dnd-kit/react";
 
 import PreviewDialogBtn from "@/components/builder/PreviewDialogBtn";
@@ -10,9 +10,24 @@ import PublishFormBtn, { PublishedFormDialog } from "@/components/builder/Publis
 import SaveFormBtn from "@/components/builder/SaveFormBtn";
 import ResponsePolicyControl from "@/components/builder/ResponsePolicyControl";
 import RateLimitControl from "@/components/builder/RateLimitControl";
+import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { ThemeToggle } from "@/components/custom/theme-toggle";
-import { updateFormName, saveFormContent } from "@/actions/form";
+import {
+  saveFormContent,
+  unpublishForm,
+  updateFormDescription,
+  updateFormName,
+} from "@/actions/form";
 import Designer from "@/components/builder/Designer";
 import DragOverlayWrapper from "@/components/builder/DragOverlayWrapper";
 import {
@@ -53,6 +68,11 @@ const FormBuilder = ({ form }: { form: Form }) => {
   const [draftName, setDraftName] = useState(form.name);
   const [isEditingName, setIsEditingName] = useState(false);
   const [isSavingName, setIsSavingName] = useState(false);
+  const [formDescription, setFormDescription] = useState(form.description);
+  const [draftDescription, setDraftDescription] = useState(form.description);
+  const [isEditingDescription, setIsEditingDescription] = useState(false);
+  const [isSavingDescription, setIsSavingDescription] = useState(false);
+  const [isUnpublishing, setIsUnpublishing] = useState(false);
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isPublished, setIsPublished] = useState(form.published);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
@@ -117,6 +137,49 @@ const FormBuilder = ({ form }: { form: Form }) => {
     }
   };
 
+  const saveFormDescription = async () => {
+    setIsSavingDescription(true);
+    try {
+      const saved = await updateFormDescription(String(form.id), draftDescription);
+      setFormDescription(saved);
+      setDraftDescription(saved);
+      setIsEditingDescription(false);
+      toast.add({
+        title: "Description updated",
+        type: "success",
+      });
+    } catch (error) {
+      toast.add({
+        title: "Unable to update description",
+        description: error instanceof Error ? error.message : "Please try again.",
+        type: "error",
+      });
+    } finally {
+      setIsSavingDescription(false);
+    }
+  };
+
+  const handleUnpublish = async () => {
+    setIsUnpublishing(true);
+    try {
+      await unpublishForm(String(form.id));
+      setIsPublished(false);
+      toast.add({
+        title: "Form unpublished",
+        description: "The public link is now paused until you publish again.",
+        type: "success",
+      });
+    } catch (error) {
+      toast.add({
+        title: "Unable to unpublish form",
+        description: error instanceof Error ? error.message : "Please try again.",
+        type: "error",
+      });
+    } finally {
+      setIsUnpublishing(false);
+    }
+  };
+
   return (
     <>
       {/* Unsaved changes dialog — rendered outside DragDropProvider so it's always accessible */}
@@ -132,6 +195,49 @@ const FormBuilder = ({ form }: { form: Form }) => {
         publicUrl={publishedUrl}
         onClose={() => setPublishedUrl(null)}
       />
+
+      <Dialog
+        open={isEditingDescription}
+        onOpenChange={(open) => {
+          setIsEditingDescription(open);
+          if (!open) setDraftDescription(formDescription);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit form description</DialogTitle>
+            <DialogDescription>
+              Shown at the top of your published form and preview.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={draftDescription}
+            onChange={(event) => setDraftDescription(event.target.value)}
+            placeholder="Describe what this form is for (optional)"
+            className="min-h-24 resize-none"
+          />
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setDraftDescription(formDescription);
+                setIsEditingDescription(false);
+              }}
+              disabled={isSavingDescription}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void saveFormDescription()}
+              disabled={isSavingDescription}
+            >
+              {isSavingDescription ? "Saving..." : "Save description"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <DragDropProvider>
         <main data-builder className="flex min-h-screen flex-col bg-background text-foreground">
@@ -231,6 +337,20 @@ const FormBuilder = ({ form }: { form: Form }) => {
               {/* Right: Actions */}
               <div className="flex items-center gap-2.5">
                 <ButtonGroup className="gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setDraftDescription(formDescription);
+                      setIsEditingDescription(true);
+                    }}
+                    className="hidden h-9 gap-1.5 rounded-lg border-border/70 bg-card/60 text-xs text-muted-foreground hover:text-foreground sm:inline-flex"
+                    title="Edit form description"
+                  >
+                    <FileText className="size-3.5" />
+                    <span>Description</span>
+                  </Button>
                   <ResponsePolicyControl
                     formId={String(form.id)}
                     initialPolicy={form.responsePolicy ?? "ONE_PER_BROWSER"}
@@ -251,6 +371,20 @@ const FormBuilder = ({ form }: { form: Form }) => {
                     }}
                   />
                 </ButtonGroup>
+
+                {isPublished && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleUnpublish()}
+                    disabled={isUnpublishing}
+                    className="h-9 gap-1.5 rounded-lg border-border/70 bg-card/60 px-3 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    <EyeOff className="size-3.5" />
+                    <span>{isUnpublishing ? "Pausing..." : "Unpublish"}</span>
+                  </Button>
+                )}
 
                 {(!isPublished || hasUnpublishedChanges) && (
                   <PublishFormBtn
@@ -275,7 +409,7 @@ const FormBuilder = ({ form }: { form: Form }) => {
           <div className="builder-workspace relative flex min-h-[calc(100vh-65px)] w-full grow overflow-y-auto p-4 sm:p-6 lg:p-8">
             {isPreviewing ? (
               <FormPreview
-                form={form}
+                form={{ name: formName, description: formDescription }}
                 elements={elements}
                 onBack={() => setIsPreviewing(false)}
               />

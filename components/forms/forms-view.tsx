@@ -2,22 +2,45 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import {
   BarChart2,
   ClipboardList,
   Copy,
+  CopyPlus,
   ExternalLink,
   Eye,
+  EyeOff,
   FileText,
+  MoreHorizontal,
   Pencil,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 
+import { deleteForm, duplicateForm, unpublishForm } from "@/actions/form";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Empty,
   EmptyContent,
@@ -105,8 +128,77 @@ function PublishedFormActions({ shareURL }: { shareURL: string }) {
 }
 
 export function FormsView({ forms }: FormsViewProps) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<"all" | "published" | "draft">("all");
   const [searchQuery, setSearchQuery] = useState("");
+  const [formToDelete, setFormToDelete] = useState<FormItem | null>(null);
+  const [busyFormId, setBusyFormId] = useState<number | null>(null);
+
+  const handleDuplicate = async (form: FormItem) => {
+    setBusyFormId(form.id);
+    try {
+      await duplicateForm(String(form.id));
+      toast.add({
+        title: "Form duplicated",
+        description: `Created a draft copy of "${form.name}".`,
+        type: "success",
+      });
+      router.refresh();
+    } catch (error) {
+      toast.add({
+        title: "Unable to duplicate form",
+        description: error instanceof Error ? error.message : "Please try again.",
+        type: "error",
+      });
+    } finally {
+      setBusyFormId(null);
+    }
+  };
+
+  const handleUnpublish = async (form: FormItem) => {
+    setBusyFormId(form.id);
+    try {
+      await unpublishForm(String(form.id));
+      toast.add({
+        title: "Form unpublished",
+        description: `"${form.name}" is now a draft and no longer accepts responses.`,
+        type: "success",
+      });
+      router.refresh();
+    } catch (error) {
+      toast.add({
+        title: "Unable to unpublish form",
+        description: error instanceof Error ? error.message : "Please try again.",
+        type: "error",
+      });
+    } finally {
+      setBusyFormId(null);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!formToDelete) return;
+    const target = formToDelete;
+    setBusyFormId(target.id);
+    try {
+      await deleteForm(String(target.id));
+      toast.add({
+        title: "Form deleted",
+        description: `"${target.name}" and its responses have been removed.`,
+        type: "success",
+      });
+      setFormToDelete(null);
+      router.refresh();
+    } catch (error) {
+      toast.add({
+        title: "Unable to delete form",
+        description: error instanceof Error ? error.message : "Please try again.",
+        type: "error",
+      });
+    } finally {
+      setBusyFormId(null);
+    }
+  };
 
   const allCount = forms.length;
   const publishedCount = forms.filter((f) => f.published).length;
@@ -245,21 +337,53 @@ export function FormsView({ forms }: FormsViewProps) {
                     <h3 className="truncate text-base font-semibold text-foreground">
                       {form.name}
                     </h3>
-                    {form.published ? (
-                      <Badge
-                        variant="secondary"
-                        className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[10px] rounded-full font-mono uppercase tracking-wider font-semibold"
-                      >
-                        Published
-                      </Badge>
-                    ) : (
-                      <Badge
-                        variant="outline"
-                        className="border-border/70 bg-secondary/60 text-muted-foreground text-[10px] rounded-full font-mono uppercase tracking-wider font-medium"
-                      >
-                        Draft
-                      </Badge>
-                    )}
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      {form.published ? (
+                        <Badge
+                          variant="secondary"
+                          className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[10px] rounded-full font-mono uppercase tracking-wider font-semibold"
+                        >
+                          Published
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="border-border/70 bg-secondary/60 text-muted-foreground text-[10px] rounded-full font-mono uppercase tracking-wider font-medium"
+                        >
+                          Draft
+                        </Badge>
+                      )}
+
+                      <DropdownMenu>
+                        <DropdownMenuTrigger
+                          disabled={busyFormId === form.id}
+                          className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+                          aria-label={`More actions for ${form.name}`}
+                        >
+                          <MoreHorizontal className="size-4" />
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => void handleDuplicate(form)}>
+                            <CopyPlus className="size-4" />
+                            Duplicate
+                          </DropdownMenuItem>
+                          {form.published ? (
+                            <DropdownMenuItem onClick={() => void handleUnpublish(form)}>
+                              <EyeOff className="size-4" />
+                              Unpublish
+                            </DropdownMenuItem>
+                          ) : null}
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onClick={() => setFormToDelete(form)}
+                          >
+                            <Trash2 className="size-4" />
+                            Delete form
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
                   </div>
 
                   <p className="mt-1.5 line-clamp-2 min-h-9 text-xs text-muted-foreground leading-relaxed">
@@ -337,6 +461,32 @@ export function FormsView({ forms }: FormsViewProps) {
           })}
         </div>
       )}
+
+      <AlertDialog
+        open={Boolean(formToDelete)}
+        onOpenChange={(open) => {
+          if (!open && busyFormId === null) setFormToDelete(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete &ldquo;{formToDelete?.name}&rdquo;?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the form and all of its collected responses. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busyFormId !== null}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => void handleDelete()}
+              disabled={busyFormId !== null}
+            >
+              {busyFormId !== null ? "Deleting..." : "Delete form"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
