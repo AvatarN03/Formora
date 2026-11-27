@@ -1,16 +1,6 @@
 "use client";
 
-import { useState } from "react";
-
-import { Check, Copy } from "lucide-react";
-
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-
-import { FormFieldItem } from "./types";
+import { FIELD_TYPE_LABELS, FormFieldItem } from "./types";
 
 interface WorkbenchFieldProps {
   fields: FormFieldItem[];
@@ -31,40 +21,10 @@ export function WorkbenchField({
   onUpdatePlaceholder,
   onToggleRequired,
 }: WorkbenchFieldProps) {
-  const [copied, setCopied] = useState(false);
-
-  const schema = {
-    formId: "formora_feedback_v1",
-    version: "1.0.0",
-    theme: "swiss-editorial-vermillion",
-    engine: "react-19-server-actions",
-    fields: fields.map((f, i) => ({
-      index: i + 1,
-      id: f.id,
-      type: f.type,
-      label: f.label,
-      required: f.required,
-      ...(f.options ? { options: f.options } : {}),
-      ...(f.validation ? { validation: f.validation } : {}),
-    })),
-  };
-
-  const formattedSchema = JSON.stringify(schema, null, 2);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(formattedSchema);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
-    }
-  };
-
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[520px]">
+    <div className="grid grid-cols-1 lg:grid-cols-12 lg:min-h-[520px]">
       {/* Left Column: Field Selector & Inspector */}
-      <div className="lg:col-span-5 border-b lg:border-b-0 lg:border-r border-border/60 bg-muted/15 p-5 space-y-5">
+      <div className="min-w-0 lg:col-span-5 border-b lg:border-b-0 lg:border-r border-border/60 bg-muted/15 p-4 sm:p-5 space-y-5">
         <div>
           <p className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground mb-2.5 font-semibold">
             Select Field
@@ -82,7 +42,7 @@ export function WorkbenchField({
                       : "border-border/60 bg-background/60 text-muted-foreground hover:text-foreground hover:border-border"
                     }`}
                 >
-                  {String(idx + 1).padStart(2, "0")} · {f.type}
+                  {String(idx + 1).padStart(2, "0")} · {FIELD_TYPE_LABELS[f.type]}
                 </button>
               );
             })}
@@ -108,18 +68,6 @@ export function WorkbenchField({
                 />
               </div>
 
-              <div>
-                <label className="text-[11px] font-medium text-muted-foreground block mb-1">
-                  Field Identifier
-                </label>
-                <input
-                  type="text"
-                  disabled
-                  value={activeField.id}
-                  className="w-full rounded-lg border border-border/50 bg-background/50 px-3 py-2 text-xs font-mono text-muted-foreground"
-                />
-              </div>
-
               {(activeField.type === "text" || activeField.type === "email") && (
                 <div>
                   <label className="text-[11px] font-medium text-muted-foreground block mb-1">
@@ -134,7 +82,7 @@ export function WorkbenchField({
                 </div>
               )}
 
-              <div className="pt-3 border-t border-border/50 space-y-3">
+              <div className="pt-3 border-t border-border/50">
                 <div className="flex items-center justify-between">
                   <span className="text-muted-foreground">Required answer</span>
                   <button
@@ -154,21 +102,14 @@ export function WorkbenchField({
                     />
                   </button>
                 </div>
-
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">Auto-focus on entry</span>
-                  <span className="font-mono text-[10px] text-muted-foreground">
-                    ENABLED
-                  </span>
-                </div>
               </div>
 
               <div className="pt-4 border-t border-border/50">
                 <p className="text-[11px] font-mono text-muted-foreground mb-1">
-                  DATA TYPE
+                  QUESTION TYPE
                 </p>
-                <p className="font-mono text-xs uppercase text-foreground">
-                  {activeField.type}
+                <p className="text-xs text-foreground">
+                  {FIELD_TYPE_LABELS[activeField.type]}
                 </p>
               </div>
             </div>
@@ -180,35 +121,63 @@ export function WorkbenchField({
         </div>
       </div>
 
-      {/* Right Column: Live Schema Output */}
-      <div className="lg:col-span-7 p-6 bg-card/50 font-mono text-xs text-foreground/80 overflow-x-auto">
+      {/* Right Column: Plain-language form summary */}
+      <div className="min-w-0 lg:col-span-7 p-4 sm:p-6 bg-card/50 overflow-x-auto">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-border/40 text-[11px] text-muted-foreground">
-          <span className="text-foreground font-semibold">
-            {"// Generated Abstract Syntax Schema"}
+          <span className="font-mono font-semibold uppercase tracking-wider text-foreground">
+            Form Summary
           </span>
-          <div className="flex items-center gap-2.5">
-            <span className="text-primary font-mono font-medium">
-              FormoraSchemaV1
-            </span>
-            <Tooltip>
-              <TooltipTrigger
-                type="button"
-                aria-label="Copy JSON schema"
-                onClick={() => void handleCopy()}
-                className="inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
-              >
-                {copied ? (
-                  <Check className="size-3 text-primary" />
-                ) : (
-                  <Copy className="size-3" />
-                )}
-                <span>{copied ? "Copied" : "Copy"}</span>
-              </TooltipTrigger>
-              <TooltipContent>Copy JSON schema</TooltipContent>
-            </Tooltip>
-          </div>
+          <span className="font-mono">
+            {fields.length} {fields.length === 1 ? "question" : "questions"}
+          </span>
         </div>
-        <pre className="text-foreground/90 leading-relaxed">{formattedSchema}</pre>
+
+        <div className="space-y-3">
+          {fields.map((field, idx) => (
+            <div
+              key={field.id}
+              className="rounded-xl border border-border/50 bg-background/60 p-3.5"
+            >
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  {String(idx + 1).padStart(2, "0")}
+                </span>
+                <span className="text-xs font-medium text-foreground">
+                  {field.label}
+                </span>
+                {field.required && (
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-primary">
+                    Required
+                  </span>
+                )}
+              </div>
+
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-6 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                <span>{FIELD_TYPE_LABELS[field.type]}</span>
+                {field.placeholder &&
+                  field.type !== "choice" &&
+                  field.type !== "rating" && (
+                    <span className="normal-case tracking-normal">
+                      Placeholder: {field.placeholder}
+                    </span>
+                  )}
+              </div>
+
+              {field.options && (
+                <div className="mt-2 flex flex-wrap gap-1.5 pl-6">
+                  {field.options.map((opt) => (
+                    <span
+                      key={opt}
+                      className="rounded-md border border-border/60 bg-card px-2 py-0.5 text-[10px] text-muted-foreground"
+                    >
+                      {opt}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

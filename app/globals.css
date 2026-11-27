@@ -139,6 +139,13 @@ button:disabled {
   --muted-foreground: #9a958c;
 }
 
+[data-landing],
+[data-landing] :where(header, section, footer, div, nav, h1, h2, h3, h4, p, span, label, input, pre, ul, li) {
+  transition-property: color, background-color, border-color;
+  transition-duration: 180ms;
+  transition-timing-function: ease;
+}
+
 [data-landing] a,
 [data-landing] button {
   cursor: pointer;
@@ -188,13 +195,6 @@ button:disabled {
 .hero-drag-drop-line {
   will-change: opacity, transform;
   animation: hero-drop-line-anim 7s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-}
-
-.hero-stage-paused .hero-drag-item-a,
-.hero-stage-paused .hero-drag-item-b,
-.hero-stage-paused .hero-drag-cursor,
-.hero-stage-paused .hero-drag-drop-line {
-  animation-play-state: paused;
 }
 
 @keyframes hero-drag-swap-b {
@@ -276,6 +276,8 @@ button:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  [data-landing],
+  [data-landing] *,
   [data-landing] a,
   [data-landing] button {
     transition: none;
@@ -285,6 +287,9 @@ button:disabled {
   .landing-hero-item {
     animation: none;
   }
+
+  /* The hero drag demo is the core product visual, so it keeps playing
+     even when the OS asks for reduced motion. */
 }
 
 /* Form builder dotted canvas */

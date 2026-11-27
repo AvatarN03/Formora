@@ -54,6 +54,13 @@ export const INITIAL_ANSWERS: Record<string, AnswerValue> = {
   f_4: 4,
 };
 
+export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
+  text: "Short text",
+  email: "Email address",
+  choice: "Single choice",
+  rating: "Rating scale",
+};
+
 export const PALETTE_ITEMS: ReadonlyArray<{
   type: FieldType;
   label: string;
@@ -62,7 +69,7 @@ export const PALETTE_ITEMS: ReadonlyArray<{
   { type: "text", label: "Short text", desc: "Single line input" },
   { type: "email", label: "Email address", desc: "Format validated" },
   { type: "choice", label: "Single choice", desc: "Radio selection" },
-  { type: "rating", label: "Rating scale", desc: "1 to 5 stars" },
+  { type: "rating", label: "Rating scale", desc: "1 to 5 scale" },
 ];
 
 export const FIELD_DEFAULTS: Record<

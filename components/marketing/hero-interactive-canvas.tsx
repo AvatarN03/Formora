@@ -1,17 +1,10 @@
-"use client";
-
-import { useState } from "react";
-import { GripVertical, MousePointer2, Pause, Play } from "lucide-react";
+import { GripVertical, MousePointer2 } from "lucide-react";
 
 export function HeroInteractiveCanvas() {
-  const [isPaused, setIsPaused] = useState(false);
-
   return (
     <div className="hero-interactive-stage relative mx-auto flex w-full max-w-md flex-col items-center justify-center py-4 select-none">
       {/* 2-Element Drag & Drop Stage */}
-      <div
-        className={`relative h-[200px] w-full ${isPaused ? "hero-stage-paused" : ""}`}
-      >
+      <div className="relative h-[200px] w-full">
         {/* Item A (Initially Top, 92px height) */}
         <div className="hero-drag-item-a absolute inset-x-0 top-0 z-10 h-[92px] rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="flex items-center justify-between">
@@ -62,20 +55,6 @@ export function HeroInteractiveCanvas() {
             alex@acme.ch
           </div>
         </div>
-      </div>
-
-      {/* Subtle Swiss playback control */}
-      <div className="mt-3 flex w-full items-center justify-between px-1 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
-        <span>Live reorder preview</span>
-        <button
-          type="button"
-          onClick={() => setIsPaused((prev) => !prev)}
-          className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-card px-2 py-1 text-[10px] font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
-          aria-label={isPaused ? "Play reorder animation" : "Pause reorder animation"}
-        >
-          {isPaused ? <Play className="size-2.5" /> : <Pause className="size-2.5" />}
-          <span>{isPaused ? "Play" : "Pause"}</span>
-        </button>
       </div>
     </div>
   );

@@ -22,7 +22,7 @@ export function WorkbenchPreview({
   onReset,
 }: WorkbenchPreviewProps) {
   return (
-    <div className="p-8 sm:p-12 max-w-xl mx-auto min-h-[520px] flex flex-col justify-center">
+    <div className="p-5 sm:p-8 lg:p-12 w-full max-w-xl mx-auto min-h-[420px] lg:min-h-[520px] flex flex-col justify-center">
       {submitted ? (
         <div className="text-center py-10 space-y-4">
           <div className="size-12 rounded-full bg-primary/20 text-primary border border-primary/30 flex items-center justify-center mx-auto">
