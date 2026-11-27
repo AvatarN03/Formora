@@ -1,4 +1,5 @@
 import Link from "next/link";
+
 import { UserButton } from "@clerk/nextjs";
 
 import { ThemeLogo } from "@/components/custom/theme-logo";
@@ -22,11 +23,6 @@ export function DashboardHeader({ name, email }: DashboardHeaderProps) {
               FORMORA
             </span>
           </Link>
-
-          <div className="hidden items-center gap-2 rounded-full border border-border/50 bg-card px-3 py-1 font-mono text-[11px] text-muted-foreground sm:flex shadow-2xs">
-            <span className="size-1.5 rounded-full bg-primary" />
-            <span className="tracking-wider uppercase">Workspace</span>
-          </div>
         </div>
 
         <div className="flex items-center gap-3">

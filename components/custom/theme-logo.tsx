@@ -1,10 +1,11 @@
 "use client";
 
-import { useTheme } from "next-themes";
-import Image from "next/image";
 import { useSyncExternalStore } from "react";
+import Image from "next/image";
 
-const emptySubscribe = () => () => {};
+import { useTheme } from "next-themes";
+
+const emptySubscribe = () => () => { };
 
 export function ThemeLogo({ className = "size-8" }: { className?: string }) {
   const { resolvedTheme } = useTheme();

@@ -17,7 +17,6 @@ import {
   Pencil,
   Search,
   Trash2,
-  X,
 } from "lucide-react";
 
 import { deleteForm, duplicateForm, unpublishForm } from "@/actions/form";
@@ -49,7 +48,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { FilterTabsBar, type FilterTabOption } from "@/components/shared/filter-tabs-bar";
 import { toast } from "@/components/ui/toast";
 import CreateForm from "./createForm";
 
@@ -94,12 +93,12 @@ function PublishedFormActions({ shareURL }: { shareURL: string }) {
   };
 
   return (
-    <div className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-2.5 py-2">
+    <div className="flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-2.5 py-1.5">
       <Link
         href={publicPath}
         target="_blank"
         rel="noreferrer"
-        className="min-w-0 flex-1 truncate text-[11px] font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+        className="min-w-0 flex-1 truncate font-mono text-[11px] font-medium text-emerald-700 hover:underline dark:text-emerald-400"
         title="Open public form"
       >
         /f/{shareURL}
@@ -224,59 +223,22 @@ export function FormsView({ forms }: FormsViewProps) {
     });
   }, [forms, activeTab, searchQuery]);
 
+  const filterTabs: FilterTabOption<"all" | "published" | "draft">[] = [
+    { value: "all", label: "All", count: allCount, tone: "orange" },
+    { value: "published", label: "Published", count: publishedCount, tone: "emerald" },
+    { value: "draft", label: "Drafts", count: draftsCount, tone: "slate" },
+  ];
+
   return (
     <div className="rounded-2xl border border-border/60 bg-card/60 overflow-hidden shadow-xs">
-      {/* Subheader Filter Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-border/50 bg-muted/40 px-5 py-3">
-        {/* Clickable Tabs */}
-        <Tabs
-          value={activeTab}
-          onValueChange={(val) => setActiveTab(val as "all" | "published" | "draft")}
-          className="w-auto"
-        >
-          <TabsList className="h-9 rounded-lg bg-muted/60 border border-border/60 p-1">
-            <TabsTrigger
-              value="all"
-              className="rounded-md text-xs px-3 py-1 font-medium text-muted-foreground hover:text-foreground transition-all data-active:bg-card data-active:text-foreground data-active:shadow-2xs data-active:font-semibold"
-            >
-              All ({allCount})
-            </TabsTrigger>
-            <TabsTrigger
-              value="published"
-              className="rounded-md text-xs px-3 py-1 font-medium text-muted-foreground hover:text-foreground transition-all data-active:bg-card data-active:text-foreground data-active:shadow-2xs data-active:font-semibold"
-            >
-              Published ({publishedCount})
-            </TabsTrigger>
-            <TabsTrigger
-              value="draft"
-              className="rounded-md text-xs px-3 py-1 font-medium text-muted-foreground hover:text-foreground transition-all data-active:bg-card data-active:text-foreground data-active:shadow-2xs data-active:font-semibold"
-            >
-              Drafts ({draftsCount})
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-
-        {/* Visible, Crisper Search Input */}
-        <div className="relative w-full sm:w-64">
-          <Search className="size-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search forms by name..."
-            className="w-full h-9 rounded-lg border border-border/70 bg-card pl-9 pr-8 text-xs text-foreground placeholder:text-muted-foreground shadow-2xs focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors"
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery("")}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              aria-label="Clear search"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
+      <FilterTabsBar
+        tabs={filterTabs}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search forms..."
+      />
 
       {forms.length === 0 ? (
         <Empty className="min-h-72 rounded-none border-0 px-6 py-16">
@@ -320,7 +282,7 @@ export function FormsView({ forms }: FormsViewProps) {
         </Empty>
       ) : (
         /* Form Cards Grid - with reduced rounding corners (rounded-xl) */
-        <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="p-3.5 sm:p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
           {filteredForms.map((form) => {
             const completionRate =
               form.visits > 0
@@ -395,10 +357,14 @@ export function FormsView({ forms }: FormsViewProps) {
                   </div>
                 </div>
 
-                <div className="mt-4">
+                <div className="mt-4 space-y-3">
                   {form.published ? (
                     <PublishedFormActions shareURL={form.shareURL} />
-                  ) : null}
+                  ) : (
+                    <div className="flex h-10 items-center rounded-lg border border-dashed border-border/60 bg-secondary/30 px-2.5 text-[11px] font-mono text-muted-foreground">
+                      Not published yet — publish to share
+                    </div>
+                  )}
 
                   {/* Mini-metrics inside cards with reduced rounding (rounded-lg) */}
                   <div className="grid grid-cols-3 gap-2 text-center text-xs">
