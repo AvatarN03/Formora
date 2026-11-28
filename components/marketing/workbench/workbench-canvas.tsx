@@ -168,16 +168,20 @@ export function WorkbenchCanvas({
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-2 border-b border-border/40 font-mono text-xs">
             <div className="flex items-center gap-2.5">
               {/* Mobile Sidebar Trigger for Field Palette */}
-              <button
-                type="button"
-                aria-label="Open field palette sidebar"
-                aria-expanded={paletteOpen}
-                onClick={() => setPaletteOpen((prev) => !prev)}
-                className="lg:hidden inline-flex items-center gap-1.5 rounded-md border border-border/60 bg-background px-2 py-1 text-[11px] font-medium text-foreground transition-colors hover:border-primary/50 hover:text-primary"
-              >
-                <PanelLeft className="size-3.5" />
-                <span>Palette</span>
-              </button>
+              <Tooltip>
+                <TooltipTrigger
+                  type="button"
+                  aria-label={paletteOpen ? "Close field palette" : "Open field palette"}
+                  aria-expanded={paletteOpen}
+                  onClick={() => setPaletteOpen((prev) => !prev)}
+                  className={`lg:hidden inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-primary bg-primary text-primary-foreground shadow-sm transition-all duration-150 hover:bg-primary/90 active:scale-95 focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none ${
+                    paletteOpen ? "ring-2 ring-primary/40" : ""
+                  }`}
+                >
+                  <PanelLeft className="size-4" />
+                </TooltipTrigger>
+                <TooltipContent>Field palette</TooltipContent>
+              </Tooltip>
 
               <span className="text-foreground font-semibold uppercase tracking-wider">
                 Reorderable Canvas
