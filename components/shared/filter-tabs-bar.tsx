@@ -27,8 +27,6 @@ interface FilterTabsBarProps<T extends string> {
   searchPlaceholder?: string;
   /** Filtered-result summary shown with the tabs on desktop and under the select on mobile. */
   summary?: string;
-  /** Total count shown after the search field. */
-  total?: number;
   className?: string;
 }
 
@@ -44,7 +42,6 @@ export function FilterTabsBar<T extends string>({
   onSearchChange,
   searchPlaceholder = "Search...",
   summary,
-  total,
   className,
 }: FilterTabsBarProps<T>) {
   const activeOption = tabs.find((tab) => tab.value === activeTab);
@@ -121,7 +118,7 @@ export function FilterTabsBar<T extends string>({
           >
             <SelectValue>{activeOptionLabel}</SelectValue>
           </SelectTrigger>
-          <SelectContent align="start" className="border-border/60 p-1 shadow-md ring-0">
+          <SelectContent align="start" className="border-border/60 bg-muted p-1 text-muted-foreground shadow-md ring-0">
             {tabs.map((tab) => (
               <SelectItem key={tab.value} value={tab.value} className="text-xs font-medium">
                 {tab.label}
@@ -137,32 +134,29 @@ export function FilterTabsBar<T extends string>({
         ) : null}
       </div>
 
-      <div className="relative w-full sm:w-72">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(e) => onSearchChange(e.target.value)}
-          placeholder={searchPlaceholder}
-          aria-label={searchPlaceholder}
-          className="h-9 w-full rounded-lg border border-border/60 bg-background pr-8 pl-9 text-xs text-foreground shadow-2xs transition-colors placeholder:text-muted-foreground hover:border-border focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
-        />
-        {searchQuery ? (
-          <button
-            type="button"
-            onClick={() => onSearchChange("")}
-            className="absolute top-1/2 right-2 inline-flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            aria-label="Clear search"
-          >
-            <X className="size-3.5" />
-          </button>
-        ) : null}
+      <div className="flex items-center gap-3">
+        <div className="relative w-full sm:w-96">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder={searchPlaceholder}
+            aria-label={searchPlaceholder}
+            className="h-9 w-full rounded-lg border border-border/60 bg-background pr-8 pl-9 text-xs text-foreground shadow-2xs transition-colors placeholder:text-muted-foreground hover:border-border focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none"
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => onSearchChange("")}
+              className="absolute top-1/2 right-2 inline-flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              aria-label="Clear search"
+            >
+              <X className="size-3.5" />
+            </button>
+          ) : null}
+        </div>
       </div>
-      {typeof total === "number" ? (
-        <span className="hidden shrink-0 font-mono text-[10px] font-medium tracking-[0.12em] text-muted-foreground/70 uppercase sm:inline">
-          {total} total
-        </span>
-      ) : null}
     </div>
   );
 }

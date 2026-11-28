@@ -8,6 +8,7 @@ import { isIP } from "node:net";
 import { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
+import { computeFormRates } from "@/lib/form-metrics";
 import { validateContent, validateSubmission } from "@/lib/form-validation";
 import {
   FORM_DESCRIPTION_MAX_LENGTH,
@@ -61,15 +62,17 @@ export async function getFormStats(userId: string) {
   const totalForms = stats._count.id ?? 0;
   const totalVisits = stats._sum.visits ?? 0;
   const totalSubmissions = stats._sum.submissions ?? 0;
-  const submissionRate =
-    totalVisits > 0 ? (totalSubmissions / totalVisits) * 100 : 0;
+  const { completionRate: submissionRate, bounceRate } = computeFormRates(
+    totalVisits,
+    totalSubmissions,
+  );
 
   return {
     totalForms,
     totalVisits,
     totalSubmissions,
     submissionRate,
-    bounceRate: totalVisits > 0 ? 100 - submissionRate : 0,
+    bounceRate,
   };
 }
 

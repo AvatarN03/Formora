@@ -17,6 +17,7 @@ import {
 import { publishForm } from "@/actions/form";
 import type { FormElementInstance } from "@/components/builder/FormElements";
 import { toast } from "@/components/ui/toast";
+import { useCopyPublicLink } from "@/hooks/use-copy-public-link";
 
 export default function PublishFormBtn({
   formId,
@@ -102,26 +103,16 @@ export function PublishedFormDialog({
   publicUrl: string | null;
   onClose: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
+  const { copiedKey, copyUrl } = useCopyPublicLink();
+  const copied = copiedKey === "published-dialog";
 
   const copyLink = async () => {
     if (!publicUrl) return;
-    try {
-      await navigator.clipboard.writeText(publicUrl);
-      setCopied(true);
-      toast.add({
-        title: "Link copied",
-        description: "The public form link is ready to share.",
-        type: "success",
-      });
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      toast.add({
-        title: "Unable to copy link",
-        description: "Copy the link manually from the dialog.",
-        type: "error",
-      });
-    }
+    await copyUrl(publicUrl, {
+      key: "published-dialog",
+      errorDescription: "Copy the link manually from the dialog.",
+      resetDelayMs: 1800,
+    });
   };
 
   return (

@@ -1,33 +1,20 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { Check, Copy, ExternalLink } from "lucide-react";
 
-import { toast } from "@/components/ui/toast";
+import { useCopyPublicLink } from "@/hooks/use-copy-public-link";
 
 export default function PublicFormLinkActions({ shareURL }: { shareURL: string }) {
-  const [copied, setCopied] = useState(false);
+  const { copiedKey, copyShareUrl } = useCopyPublicLink();
+  const copied = copiedKey === shareURL;
   const publicPath = `/f/${shareURL}`;
 
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}${publicPath}`);
-      setCopied(true);
-      toast.add({
-        title: "Public link copied",
-        description: "The published form link is ready to share.",
-        type: "success",
-      });
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      toast.add({
-        title: "Unable to copy link",
-        description: "Open the public form and copy the URL manually.",
-        type: "error",
-      });
-    }
-  };
+  const copyLink = () =>
+    copyShareUrl(shareURL, {
+      key: shareURL,
+      successTitle: "Public link copied",
+    });
 
   return (
     <div className="flex min-w-0 items-center gap-1.5 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-2 py-1.5">

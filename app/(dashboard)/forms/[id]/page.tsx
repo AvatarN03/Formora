@@ -4,6 +4,7 @@ import { ArrowLeft, Download, Inbox, Pencil } from "lucide-react";
 import { auth } from "@clerk/nextjs/server";
 
 import { getFormResponses } from "@/actions/form";
+import { computeFormRates } from "@/lib/form-metrics";
 import { buttonVariants } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import ResponseViewer from "@/components/forms/responses/ResponseViewer";
@@ -253,7 +254,9 @@ export default async function FormResponsesPage({
           <div className="bg-card/80 px-5 py-4">
             <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">Submission rate</p>
             <p className="mt-2 text-2xl font-semibold tracking-tight">
-              {form.visits > 0 ? `${((form.submissions / form.visits) * 100).toFixed(1)}%` : "0%"}
+              {form.visits > 0
+                ? `${computeFormRates(form.visits, form.submissions).completionRate.toFixed(1)}%`
+                : "0%"}
             </p>
           </div>
         </div>
