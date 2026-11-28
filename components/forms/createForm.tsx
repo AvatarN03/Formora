@@ -10,7 +10,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -31,8 +30,13 @@ import {
 } from "@/components/ui/form";
 
 import { createForm } from "@/actions/form";
+import { cn } from "cn";
 
-import { formSchema, FormValues } from "@/schemas/form";
+import {
+  FORM_DESCRIPTION_MAX_LENGTH,
+  formSchema,
+  FormValues,
+} from "@/schemas/form";
 
 export default function CreateForm() {
   const [open, setOpen] = useState(false);
@@ -74,21 +78,14 @@ export default function CreateForm() {
       </DialogTrigger>
 
       <DialogContent className="max-sm:w-[calc(100%-2rem)] rounded-2xl border border-border bg-card p-6 sm:p-8 shadow-xl sm:max-w-lg">
-        <DialogHeader className="border-b border-border/40 pb-5 pr-8">
-          <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-border/50 bg-secondary/70 px-3 py-1 font-mono text-[11px] text-muted-foreground w-fit">
-            <span className="size-1.5 rounded-full bg-primary" />
-            <span className="tracking-wider uppercase">New Form</span>
-          </div>
+        <DialogHeader className="border-b border-border/40  pr-8">
           <DialogTitle className="text-2xl font-bold tracking-tight text-foreground">
             Create a new form
           </DialogTitle>
-          <DialogDescription className="text-xs text-muted-foreground mt-1">
-            Set up your form title and optional description. You will add questions and layout components in the studio canvas.
-          </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5 pt-3">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="min-w-0 space-y-5 pt-3">
             <FormField
               control={form.control}
               name="name"
@@ -111,36 +108,64 @@ export default function CreateForm() {
             <FormField
               control={form.control}
               name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-foreground">
-                    Description
-                  </FormLabel>
-                  <FormControl>
-                    <Textarea
-                      className="min-h-24 resize-none rounded-xl border border-border/60 bg-secondary/50 p-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:bg-background focus:border-primary focus:outline-2 focus:outline-primary focus:outline-offset-1 transition-colors"
-                      placeholder="Describe what this form is used for (optional)"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage className="text-xs" />
-                </FormItem>
-              )}
+              render={({ field }) => {
+                const descriptionLength = (field.value ?? "").length;
+                const isNearLimit =
+                  descriptionLength >= FORM_DESCRIPTION_MAX_LENGTH - 10;
+                const isOverLimit =
+                  descriptionLength > FORM_DESCRIPTION_MAX_LENGTH;
+
+                return (
+                  <FormItem>
+                    <div className="flex items-center justify-between gap-2">
+                      <FormLabel className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-foreground">
+                        Description
+                      </FormLabel>
+                      <span
+                        className={cn(
+                          "font-mono text-[11px] tabular-nums",
+                          isOverLimit
+                            ? "text-destructive"
+                            : isNearLimit
+                              ? "text-amber-600 dark:text-amber-400"
+                              : "text-muted-foreground",
+                        )}
+                      >
+                        {descriptionLength}/{FORM_DESCRIPTION_MAX_LENGTH}
+                      </span>
+                    </div>
+                    <FormControl>
+                      <Textarea
+                        maxLength={FORM_DESCRIPTION_MAX_LENGTH}
+                        rows={2}
+                        className="min-h-20 resize-none rounded-xl border border-border/60 bg-secondary/50 p-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:bg-background focus:border-primary focus:outline-2 focus:outline-primary focus:outline-offset-1 transition-colors"
+                        placeholder="Describe what this form is used for (optional)"
+                        {...field}
+                        onChange={(event) => {
+                          field.onChange(event);
+                          void form.trigger("description");
+                        }}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs" />
+                  </FormItem>
+                );
+              }}
             />
 
-            <DialogFooter className="border-t border-border/40 pt-5 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3">
+            <DialogFooter className="border-t border-border/40 pt-5 flex flex-row items-center justify-between gap-3">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setOpen(false)}
                 disabled={form.formState.isSubmitting}
-                className="rounded-xl border border-border/60 text-muted-foreground hover:text-foreground text-sm font-medium"
+                className="flex-1 rounded-xl border border-border/60 text-muted-foreground hover:text-foreground text-sm font-medium"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
-                className="rounded-xl bg-primary text-primary-foreground font-medium text-sm hover:opacity-95 shadow-none transition-opacity"
+                className="flex-1 rounded-xl bg-primary text-primary-foreground font-medium text-sm hover:opacity-95 shadow-none transition-opacity"
                 disabled={form.formState.isSubmitting}
               >
                 {form.formState.isSubmitting ? (
@@ -150,8 +175,7 @@ export default function CreateForm() {
                   </>
                 ) : (
                   <>
-                    <Plus className="mr-2 h-4 w-4" />
-                    <span>Create form</span>
+                    Create form
                   </>
                 )}
               </Button>

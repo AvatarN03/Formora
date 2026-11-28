@@ -287,7 +287,9 @@ export default function FormSubmitComponent({
         <div className="border-b border-border/60 pb-6">
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{name}</h1>
           {description ? (
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{description}</p>
+            <p className="mt-2 wrap-break-word text-sm leading-relaxed text-muted-foreground">
+              {description}
+            </p>
           ) : null}
         </div>
 

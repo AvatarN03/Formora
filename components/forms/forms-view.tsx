@@ -5,19 +5,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import {
-  BarChart2,
+  Check,
   ClipboardList,
   Copy,
   CopyPlus,
   ExternalLink,
-  Eye,
   EyeOff,
+  FilePenLine,
   FileText,
+  Globe,
   MoreHorizontal,
   Pencil,
   Search,
   Trash2,
 } from "lucide-react";
+import { cn } from "cn";
 
 import { deleteForm, duplicateForm, unpublishForm } from "@/actions/form";
 import {
@@ -30,9 +32,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -50,6 +50,12 @@ import {
 } from "@/components/ui/empty";
 import { FilterTabsBar, type FilterTabOption } from "@/components/shared/filter-tabs-bar";
 import { toast } from "@/components/ui/toast";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import CreateForm from "./createForm";
 
 export interface FormItem {
@@ -69,59 +75,92 @@ interface FormsViewProps {
   forms: FormItem[];
 }
 
-function PublishedFormActions({ shareURL }: { shareURL: string }) {
-  const [copied, setCopied] = useState(false);
-  const publicPath = `/f/${shareURL}`;
+/**
+ * Shared column template so the legend and every row line up.
+ * Publication state moved into the identity cell, freeing a column for metrics.
+ * Below `lg` the completion/bounce cells collapse, keeping the registry readable.
+ */
+const ROW_GRID =
+  "md:grid-cols-[minmax(0,1fr)_4.5rem_5.5rem_auto] lg:grid-cols-[minmax(0,1fr)_4.5rem_5.5rem_6.5rem_5rem_auto]";
 
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}${publicPath}`);
-      setCopied(true);
-      toast.add({
-        title: "Link copied",
-        description: "The public form link is ready to share.",
-        type: "success",
-      });
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      toast.add({
-        title: "Unable to copy link",
-        description: "Open the form and copy the URL manually.",
-        type: "error",
-      });
-    }
-  };
+function relativeDate(date: Date) {
+  return formatDistanceToNow(new Date(date), { addSuffix: true });
+}
+
+function absoluteDate(date: Date) {
+  return new Date(date).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+/** Publication state as a leading icon chip instead of a dedicated column. */
+function StatusIcon({ published, name }: { published: boolean; name: string }) {
+  const Icon = published ? Globe : FilePenLine;
 
   return (
-    <div className="flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-2.5 py-1.5">
-      <Link
-        href={publicPath}
-        target="_blank"
-        rel="noreferrer"
-        className="min-w-0 flex-1 truncate font-mono text-[11px] font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-        title="Open public form"
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span
+            role="img"
+            aria-label={`${name} is ${published ? "published" : "a draft"}`}
+            className={cn(
+              "inline-flex size-8 shrink-0 items-center justify-center rounded-lg",
+              published
+                ? "border border-orange-500/40 bg-orange-500 text-white shadow-xs dark:border-orange-400/40 dark:text-black"
+                : "border border-border/70 bg-muted/40 text-muted-foreground",
+            )}
+          />
+        }
       >
-        /f/{shareURL}
-      </Link>
-      <button
-        type="button"
-        onClick={() => void copyLink()}
-        className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-emerald-700 transition-colors hover:bg-emerald-500/10 dark:text-emerald-400"
-        aria-label={copied ? "Link copied" : "Copy public form link"}
-        title={copied ? "Copied" : "Copy link"}
-      >
-        {copied ? <span className="text-[10px] font-bold">✓</span> : <Copy className="size-3.5" />}
-      </button>
-      <Link
-        href={publicPath}
-        target="_blank"
-        rel="noreferrer"
-        className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-emerald-700 transition-colors hover:bg-emerald-500/10 dark:text-emerald-400"
-        aria-label="Visit public form"
-        title="Visit form"
-      >
-        <ExternalLink className="size-3.5" />
-      </Link>
+        <Icon className="size-4" />
+      </TooltipTrigger>
+      <TooltipContent>
+        {published ? "Published — live and collecting responses" : "Draft — not published yet"}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  className,
+}: {
+  label: string;
+  value: string;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex items-baseline gap-1.5 md:flex-col md:items-end md:gap-0.5",
+        className,
+      )}
+    >
+      <span className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase md:hidden">
+        {label}
+      </span>
+      <span className="font-mono text-sm tabular-nums text-foreground">{value}</span>
+    </div>
+  );
+}
+
+function CompletionCell({ value, className }: { value: number; className?: string }) {
+  return (
+    <div className={cn("flex items-center gap-2 md:flex-col md:items-end md:gap-1", className)}>
+      <span className="font-mono text-[10px] tracking-wider text-muted-foreground uppercase md:hidden">
+        Completion
+      </span>
+      <span className="hidden h-1 w-12 overflow-hidden rounded-full bg-border/70 md:block">
+        <span
+          className="block h-full rounded-full bg-primary"
+          style={{ width: `${Math.min(Math.max(value, 0), 100)}%` }}
+        />
+      </span>
+      <span className="font-mono text-sm tabular-nums text-foreground">{value}%</span>
     </div>
   );
 }
@@ -132,6 +171,28 @@ export function FormsView({ forms }: FormsViewProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [formToDelete, setFormToDelete] = useState<FormItem | null>(null);
   const [busyFormId, setBusyFormId] = useState<number | null>(null);
+  const [copiedFormId, setCopiedFormId] = useState<number | null>(null);
+
+  const handleCopyLink = async (form: FormItem) => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/f/${form.shareURL}`);
+      setCopiedFormId(form.id);
+      toast.add({
+        title: "Link copied",
+        description: `The public link for "${form.name}" is ready to share.`,
+        type: "success",
+      });
+      window.setTimeout(() => {
+        setCopiedFormId((current) => (current === form.id ? null : current));
+      }, 1600);
+    } catch {
+      toast.add({
+        title: "Unable to copy link",
+        description: "Open the public form and copy the URL manually.",
+        type: "error",
+      });
+    }
+  };
 
   const handleDuplicate = async (form: FormItem) => {
     setBusyFormId(form.id);
@@ -199,17 +260,11 @@ export function FormsView({ forms }: FormsViewProps) {
     }
   };
 
-  const allCount = forms.length;
-  const publishedCount = forms.filter((f) => f.published).length;
-  const draftsCount = allCount - publishedCount;
-
   const filteredForms = useMemo(() => {
     return forms.filter((form) => {
-      // Tab filter
       if (activeTab === "published" && !form.published) return false;
       if (activeTab === "draft" && form.published) return false;
 
-      // Search query filter
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase().trim();
         const matchesName = form.name.toLowerCase().includes(query);
@@ -224,107 +279,213 @@ export function FormsView({ forms }: FormsViewProps) {
   }, [forms, activeTab, searchQuery]);
 
   const filterTabs: FilterTabOption<"all" | "published" | "draft">[] = [
-    { value: "all", label: "All", count: allCount, tone: "orange" },
-    { value: "published", label: "Published", count: publishedCount, tone: "emerald" },
-    { value: "draft", label: "Drafts", count: draftsCount, tone: "slate" },
+    { value: "all", label: "All" },
+    { value: "published", label: "Published" },
+    { value: "draft", label: "Drafts" },
   ];
 
+  const selectionLabel =
+    activeTab === "published"
+      ? filteredForms.length === 1
+        ? "published form"
+        : "published forms"
+      : activeTab === "draft"
+        ? filteredForms.length === 1
+          ? "draft"
+          : "drafts"
+        : filteredForms.length === 1
+          ? "form"
+          : "forms";
+
   return (
-    <div className="rounded-2xl border border-border/60 bg-card/60 overflow-hidden shadow-xs">
-      <FilterTabsBar
-        tabs={filterTabs}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        searchPlaceholder="Search forms..."
-      />
+    <TooltipProvider delay={150}>
+      <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/60 shadow-xs">
+        <FilterTabsBar
+          tabs={filterTabs}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search forms..."
+        />
 
-      {forms.length === 0 ? (
-        <Empty className="min-h-72 rounded-none border-0 px-6 py-16">
-          <EmptyHeader>
-            <EmptyMedia variant="icon" className="size-12 rounded-2xl text-primary">
-              <FileText className="size-6" />
-            </EmptyMedia>
-            <EmptyTitle>No forms created yet</EmptyTitle>
-            <EmptyDescription>
-              Create your first form using our tactile drag-and-drop workspace, preview in real time, and share seamlessly.
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <CreateForm />
-          </EmptyContent>
-        </Empty>
-      ) : filteredForms.length === 0 ? (
-        <Empty className="min-h-72 rounded-none border-0 px-6 py-16">
-          <EmptyHeader>
-            <EmptyMedia variant="icon" className="size-10 rounded-xl text-muted-foreground">
-              <Search className="size-4" />
-            </EmptyMedia>
-            <EmptyTitle className="text-sm">No forms matching criteria</EmptyTitle>
-            <EmptyDescription className="max-w-xs text-xs">
-              {searchQuery
-                ? `No forms found matching "${searchQuery}".`
-                : `No forms currently in the ${activeTab} category.`}
-            </EmptyDescription>
-          </EmptyHeader>
-          <EmptyContent>
-            <button
-              onClick={() => {
-                setActiveTab("all");
-                setSearchQuery("");
-              }}
-              className="text-xs font-mono text-primary underline underline-offset-4 hover:opacity-80"
-            >
-              Reset filters
-            </button>
-          </EmptyContent>
-        </Empty>
-      ) : (
-        /* Form Cards Grid - with reduced rounding corners (rounded-xl) */
-        <div className="p-3.5 sm:p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-          {filteredForms.map((form) => {
-            const completionRate =
-              form.visits > 0
-                ? `${((form.submissions / form.visits) * 100).toFixed(0)}%`
-                : "0%";
-
-            return (
-              <Card
-                key={form.id}
-                className="rounded-xl border border-border/70 bg-card p-5 shadow-xs hover:border-primary/50 hover:shadow-md transition-all flex flex-col justify-between"
+        {forms.length === 0 ? (
+          <Empty className="min-h-72 rounded-none border-0 px-6 py-16">
+            <EmptyHeader>
+              <EmptyMedia variant="icon" className="size-12 rounded-2xl text-primary">
+                <FileText className="size-6" />
+              </EmptyMedia>
+              <EmptyTitle>No forms in this workspace yet</EmptyTitle>
+              <EmptyDescription className="max-w-sm">
+                Start from a blank canvas in the builder, add your questions, then publish a link
+                when you are ready to collect responses.
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <CreateForm />
+            </EmptyContent>
+          </Empty>
+        ) : filteredForms.length === 0 ? (
+          <Empty className="min-h-64 rounded-none border-0 px-6 py-14">
+            <EmptyHeader>
+              <EmptyMedia variant="icon" className="size-10 rounded-xl text-muted-foreground">
+                <Search className="size-4" />
+              </EmptyMedia>
+              <EmptyTitle className="text-sm">No forms match this view</EmptyTitle>
+              <EmptyDescription className="max-w-xs text-xs">
+                {searchQuery
+                  ? `Nothing found for "${searchQuery}".`
+                  : `There are no ${activeTab} forms right now.`}
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("all");
+                  setSearchQuery("");
+                }}
+                className="font-mono text-xs text-primary underline underline-offset-4 hover:opacity-80"
               >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="truncate text-base font-semibold text-foreground">
-                      {form.name}
-                    </h3>
-                    <div className="flex shrink-0 items-center gap-1.5">
+                Reset filters
+              </button>
+            </EmptyContent>
+          </Empty>
+        ) : (
+          <>
+            {/* Column legend — desktop only */}
+            <div
+              className={`hidden items-center gap-4 border-b border-border/50 bg-muted/25 px-5 py-2.5 font-mono text-[10px] font-medium tracking-[0.12em] text-muted-foreground uppercase md:grid ${ROW_GRID}`}
+            >
+              <span>Form</span>
+              <span className="text-right">Visits</span>
+              <span className="text-right">Responses</span>
+              <span className="hidden text-right lg:block">Completion</span>
+              <span className="hidden text-right lg:block">Bounce</span>
+              <span className="text-right">Actions</span>
+            </div>
+
+            <ul className="divide-y divide-border/50">
+              {filteredForms.map((form) => {
+                const completion =
+                  form.visits > 0
+                    ? Math.round((form.submissions / form.visits) * 100)
+                    : 0;
+                const bounce = form.visits > 0 ? 100 - completion : 0;
+                const isBusy = busyFormId === form.id;
+                const isCopied = copiedFormId === form.id;
+
+                return (
+                  <li
+                    key={form.id}
+                    className={cn(
+                      "group px-4 py-4 transition-colors hover:bg-muted/25 sm:px-5 md:grid md:items-center md:gap-4 md:py-3.5",
+                      ROW_GRID,
+                      isBusy && "pointer-events-none opacity-60",
+                    )}
+                  >
+                    {/* Identity: status icon, name, created date, description */}
+                    <div className="flex min-w-0 items-start gap-3">
+                      <StatusIcon published={form.published} name={form.name} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex min-w-0 items-baseline gap-2">
+                          <Link
+                            href={`/builder/${form.id}`}
+                            className="min-w-0 truncate text-sm font-semibold text-foreground underline-offset-4 transition-colors group-hover:text-primary hover:underline"
+                          >
+                            {form.name}
+                          </Link>
+                          <span
+                            title={`Created ${absoluteDate(form.createdAt)}`}
+                            className="shrink-0 font-mono text-[10px] text-muted-foreground/70"
+                          >
+                            {relativeDate(form.createdAt)}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                          {form.description || "No description yet."}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Metrics: inline row on mobile, grid cells on desktop */}
+                    <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 pl-11 md:mt-0 md:contents md:pl-0">
+                      <Stat label="Visits" value={form.visits.toLocaleString()} />
+                      <Stat label="Responses" value={form.submissions.toLocaleString()} />
+                      <CompletionCell
+                        value={completion}
+                        className="md:hidden lg:flex"
+                      />
+                      <Stat
+                        label="Bounce"
+                        value={`${bounce}%`}
+                        className="md:hidden lg:flex"
+                      />
+                    </div>
+
+                    {/* Actions */}
+                    <div className="mt-3 flex items-center justify-end gap-1.5 pl-11 md:mt-0 md:pl-0">
+                      <Link
+                        href={`/forms/${form.id}`}
+                        aria-label={`View responses for ${form.name}`}
+                        className={buttonVariants({
+                          variant: "outline",
+                          size: "sm",
+                          className:
+                            "rounded-lg border-border/70 text-muted-foreground hover:text-foreground",
+                        })}
+                      >
+                        <ClipboardList className="size-4" />
+                        <span className="hidden sm:inline">Responses</span>
+                      </Link>
+
                       {form.published ? (
-                        <Badge
-                          variant="secondary"
-                          className="border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-[10px] rounded-full font-mono uppercase tracking-wider font-semibold"
-                        >
-                          Published
-                        </Badge>
-                      ) : (
-                        <Badge
-                          variant="outline"
-                          className="border-border/70 bg-secondary/60 text-muted-foreground text-[10px] rounded-full font-mono uppercase tracking-wider font-medium"
-                        >
-                          Draft
-                        </Badge>
-                      )}
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <a
+                                href={`/f/${form.shareURL}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                aria-label={`Open public form for ${form.name}`}
+                                className={buttonVariants({
+                                  variant: "outline",
+                                  size: "icon-sm",
+                                  className:
+                                    "rounded-lg border-border/70 text-muted-foreground hover:text-foreground",
+                                })}
+                              />
+                            }
+                          >
+                            <ExternalLink className="size-4" />
+                          </TooltipTrigger>
+                          <TooltipContent>Open public form</TooltipContent>
+                        </Tooltip>
+                      ) : null}
 
                       <DropdownMenu>
                         <DropdownMenuTrigger
-                          disabled={busyFormId === form.id}
-                          className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
+                          disabled={isBusy}
+                          className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50"
                           aria-label={`More actions for ${form.name}`}
                         >
                           <MoreHorizontal className="size-4" />
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
+                        <DropdownMenuContent align="end" className="min-w-48">
+                          {form.published ? (
+                            <DropdownMenuItem onClick={() => void handleCopyLink(form)}>
+                              {isCopied ? (
+                                <Check className="size-4 text-emerald-600 dark:text-emerald-400" />
+                              ) : (
+                                <Copy className="size-4" />
+                              )}
+                              {isCopied ? "Link copied" : "Copy public link"}
+                            </DropdownMenuItem>
+                          ) : null}
+                          <DropdownMenuItem render={<Link href={`/builder/${form.id}`} />}>
+                            <Pencil className="size-4" />
+                            Edit form
+                          </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => void handleDuplicate(form)}>
                             <CopyPlus className="size-4" />
                             Duplicate
@@ -346,114 +507,48 @@ export function FormsView({ forms }: FormsViewProps) {
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
-                  </div>
+                  </li>
+                );
+              })}
+            </ul>
 
-                  <p className="mt-1.5 line-clamp-2 min-h-9 text-xs text-muted-foreground leading-relaxed">
-                    {form.description || "No description provided."}
-                  </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 bg-muted/20 px-4 py-2.5 font-mono text-[10px] tracking-[0.12em] text-muted-foreground uppercase sm:px-5">
+              <span>
+                {filteredForms.length} {selectionLabel}
+                {searchQuery ? ` matching “${searchQuery}”` : ""}
+              </span>
+              <span className="hidden sm:inline">Newest first</span>
+            </div>
+          </>
+        )}
 
-                  <div className="mt-3 text-[11px] text-muted-foreground font-mono">
-                    Created {formatDistanceToNow(new Date(form.createdAt), { addSuffix: true })}
-                  </div>
-                </div>
-
-                <div className="mt-4 space-y-3">
-                  {form.published ? (
-                    <PublishedFormActions shareURL={form.shareURL} />
-                  ) : (
-                    <div className="flex h-10 items-center rounded-lg border border-dashed border-border/60 bg-secondary/30 px-2.5 text-[11px] font-mono text-muted-foreground">
-                      Not published yet — publish to share
-                    </div>
-                  )}
-
-                  {/* Mini-metrics inside cards with reduced rounding (rounded-lg) */}
-                  <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                    <div className="rounded-lg bg-secondary/50 border border-border/50 p-2">
-                      <div className="flex items-center justify-center gap-1 text-muted-foreground text-[10px] font-mono uppercase">
-                        <Eye className="size-3" />
-                        <span>Visits</span>
-                      </div>
-                      <span className="mt-0.5 block font-semibold text-foreground text-xs">
-                        {form.visits.toLocaleString()}
-                      </span>
-                    </div>
-
-                    <div className="rounded-lg bg-secondary/50 border border-border/50 p-2">
-                      <div className="flex items-center justify-center gap-1 text-muted-foreground text-[10px] font-mono uppercase">
-                        <BarChart2 className="size-3" />
-                        <span>Replies</span>
-                      </div>
-                      <span className="mt-0.5 block font-semibold text-foreground text-xs">
-                        {form.submissions.toLocaleString()}
-                      </span>
-                    </div>
-
-                    <div className="rounded-lg bg-secondary/50 border border-border/50 p-2">
-                      <div className="text-muted-foreground text-[10px] font-mono uppercase">Rate</div>
-                      <span className="mt-0.5 block font-semibold text-foreground text-xs">
-                        {completionRate}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex w-full gap-2 pt-3 border-t border-border/50">
-                    <Link
-                      href={`/forms/${form.id}`}
-                      className={buttonVariants({
-                        variant: "outline",
-                        size: "sm",
-                        className:
-                          "flex-1 rounded-lg text-xs font-medium border border-border/70 bg-card text-foreground shadow-2xs hover:bg-secondary/80 hover:text-foreground transition-colors",
-                      })}
-                    >
-                      <ClipboardList className="size-3.5" />
-                      <span>Responses</span>
-                    </Link>
-
-                    <Link
-                      href={`/builder/${form.id}`}
-                      className={buttonVariants({
-                        size: "sm",
-                        className: "flex-1 rounded-lg text-xs font-medium bg-primary text-primary-foreground hover:bg-primary/90 transition-opacity",
-                      })}
-                    >
-                      <Pencil className="size-3.5" />
-                      <span>Edit form</span>
-                    </Link>
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-
-      <AlertDialog
-        open={Boolean(formToDelete)}
-        onOpenChange={(open) => {
-          if (!open && busyFormId === null) setFormToDelete(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete &ldquo;{formToDelete?.name}&rdquo;?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete the form and all of its collected responses. This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={busyFormId !== null}>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => void handleDelete()}
-              disabled={busyFormId !== null}
-            >
-              {busyFormId !== null ? "Deleting..." : "Delete form"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+        <AlertDialog
+          open={Boolean(formToDelete)}
+          onOpenChange={(open) => {
+            if (!open && busyFormId === null) setFormToDelete(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete &ldquo;{formToDelete?.name}&rdquo;?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will permanently delete the form and all of its collected responses. This
+                action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={busyFormId !== null}>Cancel</AlertDialogCancel>
+              <AlertDialogAction
+                variant="destructive"
+                onClick={() => void handleDelete()}
+                disabled={busyFormId !== null}
+              >
+                {busyFormId !== null ? "Deleting..." : "Delete form"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
+    </TooltipProvider>
   );
 }
-

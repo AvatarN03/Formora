@@ -14,30 +14,49 @@ export async function FormCollection({ userId }: FormCollectionProps) {
 
 export function FormCollectionSkeleton() {
   return (
-    <div className="rounded-2xl border border-border/60 bg-card/60 overflow-hidden shadow-xs">
-      <div className="border-b border-border/50 bg-muted/40 px-5 py-3.5 flex items-center justify-between gap-3">
-        <Skeleton className="h-9 w-60 rounded-lg" />
+    <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/60 shadow-xs">
+      <div className="flex flex-col gap-3 border-b border-border/60 bg-muted/20 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <Skeleton className="h-9 w-64 rounded-lg" />
+        <Skeleton className="h-9 w-full rounded-lg sm:w-72" />
       </div>
-      <div className="p-5 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-        {Array.from({ length: 3 }).map((_, idx) => (
+      <div className="hidden items-center gap-4 border-b border-border/50 bg-muted/25 px-5 py-2.5 md:grid md:grid-cols-[minmax(0,1fr)_4.5rem_5.5rem_auto] lg:grid-cols-[minmax(0,1fr)_4.5rem_5.5rem_6.5rem_5rem_auto]">
+        <Skeleton className="h-2.5 w-10 rounded-sm" />
+        <Skeleton className="ml-auto h-2.5 w-10 rounded-sm" />
+        <Skeleton className="ml-auto h-2.5 w-16 rounded-sm" />
+        <Skeleton className="ml-auto hidden h-2.5 w-16 rounded-sm lg:block" />
+        <Skeleton className="ml-auto hidden h-2.5 w-10 rounded-sm lg:block" />
+        <Skeleton className="ml-auto h-2.5 w-14 rounded-sm" />
+      </div>
+      <div className="divide-y divide-border/50">
+        {Array.from({ length: 4 }).map((_, idx) => (
           <div
             key={idx}
-            className="rounded-xl border border-border/70 bg-card p-5 space-y-3 shadow-xs"
+            className="flex flex-col gap-3 px-4 py-4 sm:px-5 md:grid md:grid-cols-[minmax(0,1fr)_4.5rem_5.5rem_auto] md:items-center md:gap-4 md:py-3.5 lg:grid-cols-[minmax(0,1fr)_4.5rem_5.5rem_6.5rem_5rem_auto]"
           >
-            <div className="flex items-center justify-between">
-              <Skeleton className="h-4 w-32 rounded-md" />
-              <Skeleton className="h-4 w-16 rounded-full" />
+            <div className="flex min-w-0 items-start gap-3">
+              <Skeleton className="size-8 shrink-0 rounded-lg" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <Skeleton className="h-3.5 w-44 rounded-md" />
+                <Skeleton className="h-3 w-64 max-w-full rounded-md" />
+              </div>
             </div>
-            <Skeleton className="h-8 w-full rounded-md" />
-            <Skeleton className="h-3 w-24 rounded-md" />
-            <div className="grid grid-cols-3 gap-2 pt-2">
-              <Skeleton className="h-12 w-full rounded-lg" />
-              <Skeleton className="h-12 w-full rounded-lg" />
-              <Skeleton className="h-12 w-full rounded-lg" />
+            <div className="flex items-center gap-4 pl-11 md:contents md:pl-0">
+              <Skeleton className="h-4 w-10 rounded-md" />
+              <Skeleton className="h-4 w-12 rounded-md" />
+              <Skeleton className="hidden h-4 w-12 rounded-md lg:block" />
+              <Skeleton className="hidden h-4 w-10 rounded-md lg:block" />
+            </div>
+            <div className="flex items-center justify-end gap-1.5 pl-11 md:pl-0">
+              <Skeleton className="h-8 w-24 rounded-lg" />
+              <Skeleton className="size-8 rounded-lg" />
+              <Skeleton className="size-8 rounded-lg" />
             </div>
           </div>
         ))}
+      </div>
+      <div className="flex items-center justify-between border-t border-border/50 bg-muted/20 px-4 py-2.5 sm:px-5">
+        <Skeleton className="h-2.5 w-32 rounded-sm" />
+        <Skeleton className="h-2.5 w-28 rounded-sm" />
       </div>
     </div>
   );

@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { validateContent, validateSubmission } from "../lib/form-validation.ts";
+import {
+  FORM_DESCRIPTION_MAX_LENGTH,
+  formDescriptionSchema,
+  formSchema,
+} from "../schemas/form.ts";
 
 describe("validateContent", () => {
   it("rejects empty arrays when requireElements is true", () => {
@@ -83,5 +88,20 @@ describe("validateSubmission", () => {
       () => validateSubmission(formContent, JSON.stringify({ dob: "2019-12-31" })),
       /on or after 2020-01-01/,
     );
+  });
+});
+
+describe("formSchema description limit", () => {
+  it("allows empty or omitted description and enforces max length", () => {
+    assert.equal(formSchema.safeParse({ name: "Feedback" }).success, true);
+    assert.equal(formSchema.safeParse({ name: "Feedback", description: "" }).success, true);
+
+    const exact = "a".repeat(FORM_DESCRIPTION_MAX_LENGTH);
+    assert.equal(formSchema.safeParse({ name: "Feedback", description: exact }).success, true);
+
+    const tooLong = "a".repeat(FORM_DESCRIPTION_MAX_LENGTH + 1);
+    const result = formSchema.safeParse({ name: "Feedback", description: tooLong });
+    assert.equal(result.success, false);
+    assert.equal(formDescriptionSchema.safeParse(tooLong).success, false);
   });
 });

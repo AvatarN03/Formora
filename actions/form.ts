@@ -9,7 +9,12 @@ import { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
 import { validateContent, validateSubmission } from "@/lib/form-validation";
-import { formSchema, type FormValues } from "@/schemas/form";
+import {
+  FORM_DESCRIPTION_MAX_LENGTH,
+  formDescriptionSchema,
+  formSchema,
+  type FormValues,
+} from "@/schemas/form";
 
 function parseFormId(id: string) {
   const formId = Number(id);
@@ -92,15 +97,15 @@ export const createForm = async (data: FormValues) => {
   const validation = formSchema.safeParse(data);
 
   if (!validation.success) {
-    throw new Error("Invalid form data");
+    throw new Error(validation.error.issues[0]?.message ?? "Invalid form data");
   }
 
   try {
     const form = await prisma.form.create({
       data: {
         userId,
-        name: data.name,
-        description: data.description ?? "",
+        name: validation.data.name,
+        description: validation.data.description ?? "",
       },
     });
 
@@ -239,7 +244,16 @@ export const updateFormDescription = async (id: string, description: string) => 
   }
 
   const formId = parseFormId(id);
-  const trimmedDescription = description.trim();
+  const validation = formDescriptionSchema.safeParse(description);
+
+  if (!validation.success) {
+    throw new Error(
+      validation.error.issues[0]?.message ??
+        `Description must be ${FORM_DESCRIPTION_MAX_LENGTH} characters or less.`,
+    );
+  }
+
+  const trimmedDescription = validation.data;
 
   const result = await prisma.form.updateMany({
     where: { id: formId, userId },

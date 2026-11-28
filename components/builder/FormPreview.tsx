@@ -40,7 +40,7 @@ export default function FormPreview({
           {form.name}
         </h1>
         {form.description ? (
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-2 wrap-break-word text-sm leading-relaxed text-muted-foreground">
             {form.description}
           </p>
         ) : null}

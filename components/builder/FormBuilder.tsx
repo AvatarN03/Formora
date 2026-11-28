@@ -41,6 +41,7 @@ import {
 } from "@/components/builder/UnsavedChangesGuard";
 import { cn } from "cn";
 import { toast } from "@/components/ui/toast";
+import { FORM_DESCRIPTION_MAX_LENGTH } from "@/schemas/form";
 
 function readFormElements(content: string): FormElementInstance[] {
   const parsed: unknown = JSON.parse(content);
@@ -210,12 +211,37 @@ const FormBuilder = ({ form }: { form: Form }) => {
               Shown at the top of your published form and preview.
             </DialogDescription>
           </DialogHeader>
-          <Textarea
-            value={draftDescription}
-            onChange={(event) => setDraftDescription(event.target.value)}
-            placeholder="Describe what this form is for (optional)"
-            className="min-h-24 resize-none"
-          />
+          <div className="space-y-2">
+            <Textarea
+              maxLength={FORM_DESCRIPTION_MAX_LENGTH}
+              rows={2}
+              value={draftDescription}
+              onChange={(event) => setDraftDescription(event.target.value)}
+              placeholder="Describe what this form is for (optional)"
+              className="min-h-20 resize-none"
+            />
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              {draftDescription.trim().length > FORM_DESCRIPTION_MAX_LENGTH ? (
+                <span className="text-destructive">
+                  Description must be {FORM_DESCRIPTION_MAX_LENGTH} characters or less.
+                </span>
+              ) : (
+                <span>Keep it concise (up to {FORM_DESCRIPTION_MAX_LENGTH} characters).</span>
+              )}
+              <span
+                className={cn(
+                  "font-mono text-[11px] tabular-nums",
+                  draftDescription.length > FORM_DESCRIPTION_MAX_LENGTH
+                    ? "text-destructive"
+                    : draftDescription.length >= FORM_DESCRIPTION_MAX_LENGTH - 10
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-muted-foreground",
+                )}
+              >
+                {draftDescription.length}/{FORM_DESCRIPTION_MAX_LENGTH}
+              </span>
+            </div>
+          </div>
           <DialogFooter>
             <Button
               type="button"
@@ -231,7 +257,10 @@ const FormBuilder = ({ form }: { form: Form }) => {
             <Button
               type="button"
               onClick={() => void saveFormDescription()}
-              disabled={isSavingDescription}
+              disabled={
+                isSavingDescription ||
+                draftDescription.trim().length > FORM_DESCRIPTION_MAX_LENGTH
+              }
             >
               {isSavingDescription ? "Saving..." : "Save description"}
             </Button>

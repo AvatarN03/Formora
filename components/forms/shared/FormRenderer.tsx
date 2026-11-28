@@ -400,7 +400,7 @@ export function FormFieldsRenderer({
                   )}
                   value={String(formValues[element.id] ?? "")}
                   onChange={(e) => handleChange(element.id, e.target.value)}
-                  className="w-full rounded-lg border border-border/70 bg-background px-3 py-2.5 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground/60"
+                  className="w-full min-w-0 rounded-lg border border-border/70 bg-background px-3 py-2.5 text-sm wrap-break-word text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 placeholder:text-muted-foreground/60"
                 />
                 {element.extraAttributes?.helperText ? (
                   <p className="text-xs text-muted-foreground">

@@ -29,14 +29,14 @@ export default async function ConsolePage() {
         {/* Workspace Hero: identity + primary action on the left, performance bento on the right */}
         <div className="grid gap-10 border-b border-border/40 pb-8 lg:grid-cols-[9fr_11fr] lg:gap-12 xl:grid-cols-[7fr_10fr]">
           {/* Left: title + primary action */}
-          <div className="flex flex-col gap-6 lg:justify-center">
+          <div className="flex flex-col justify-start gap-6">
             <h1 className="text-4xl font-bold uppercase tracking-tight sm:text-6xl xl:text-7xl leading-[0.98] text-foreground">
               Your forms, <br />
               <span className="text-muted-foreground">in focus.</span>
             </h1>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="hidden font-mono text-[11px] uppercase tracking-wider text-muted-foreground md:inline">
+            <div className="flex flex-wrap items-center justify-end sm:justify-start gap-3">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground md:inline">
                 {new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" })}
               </span>
               <CreateForm />
@@ -58,10 +58,13 @@ export default async function ConsolePage() {
 
         {/* Section 2: Form Collection */}
         <section className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h2 className="text-xs font-mono uppercase tracking-[0.14em] text-muted-foreground font-semibold">
               Forms Library
             </h2>
+            <p className="text-xs text-muted-foreground">
+              Open the builder, review responses, or share a published link.
+            </p>
           </div>
           <Suspense fallback={<FormCollectionSkeleton />}>
             <FormCollection userId={userId} />
