@@ -46,13 +46,13 @@ export default function SaveFormBtn({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="default"
       size="sm"
       className={cn(
-        "h-8 gap-1.5 rounded-lg px-3 text-xs font-medium shadow-2xs transition-colors",
+        "h-8 gap-1.5 rounded-r-lg! px-3 text-xs font-semibold shadow-2xs transition-colors",
         hasUnsavedChanges
-          ? "border-border bg-card text-foreground hover:bg-muted hover:text-foreground"
-          : "border-border/60 bg-muted/30 text-muted-foreground",
+          ? "bg-primary text-primary-foreground hover:bg-primary/90"
+          : "bg-primary/80 text-primary-foreground hover:bg-primary/85 disabled:opacity-75",
       )}
       onClick={save}
       disabled={isSaving || !hasUnsavedChanges}
@@ -60,17 +60,17 @@ export default function SaveFormBtn({
     >
       {isSaving ? (
         <>
-          <Loader2 className="size-3.5 animate-spin text-muted-foreground" />
+          <Loader2 className="size-3.5 animate-spin" />
           <span>Saving...</span>
         </>
       ) : hasUnsavedChanges ? (
         <>
-          <Save className="size-3.5 text-primary" />
+          <Save className="size-3.5" />
           <span>Save</span>
         </>
       ) : (
         <>
-          <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+          <Check className="size-3.5" />
           <span>Saved</span>
         </>
       )}

@@ -11,6 +11,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { toast } from "@/components/ui/toast";
 
 const options = [0, 1, 5, 10, 25, 50];
@@ -54,33 +60,39 @@ export default function RateLimitControl({
   };
 
   return (
-    <div className="flex items-center gap-2">
-      <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-        <Gauge className="size-3.5" aria-hidden="true" />
-        <span>Rate limit</span>
-      </span>
-      <Select
-        value={String(rateLimit)}
-        onValueChange={(value) => value && void updateLimit(value)}
-        disabled={isSaving}
-      >
-        <SelectTrigger
-          size="sm"
-          className="h-8 w-[180px] rounded-lg border-border/70 bg-card/80 text-xs text-foreground hover:bg-muted/60"
-          aria-label="Network response limit"
-        >
-          <SelectValue>
-            {rateLimit === 0 ? "Network limit off" : `${rateLimit} per network / hour`}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option} value={String(option)}>
-              {option === 0 ? "Network limit off" : `${option} per network / hour`}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger render={<div className="flex min-w-0 flex-1 sm:flex-initial" />}>
+          <Select
+            value={String(rateLimit)}
+            onValueChange={(value) => value && void updateLimit(value)}
+            disabled={isSaving}
+          >
+            <SelectTrigger
+              size="sm"
+              className="h-8 w-full justify-between rounded-l-none rounded-r-lg border-l-0 border-border/70 bg-card/80 px-2.5 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted/60 sm:w-[192px] sm:px-3"
+              aria-label="Network response limit"
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <Gauge className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <SelectValue className="truncate">
+                  {rateLimit === 0 ? "Network limit off" : `${rateLimit} per network / hour`}
+                </SelectValue>
+              </span>
+            </SelectTrigger>
+            <SelectContent>
+              {options.map((option) => (
+                <SelectItem key={option} value={String(option)}>
+                  {option === 0 ? "Network limit off" : `${option} per network / hour`}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">
+          Network rate limit — cap submissions from the same network per hour.
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }

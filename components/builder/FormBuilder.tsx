@@ -11,6 +11,13 @@ import SaveFormBtn from "@/components/builder/SaveFormBtn";
 import ResponsePolicyControl from "@/components/builder/ResponsePolicyControl";
 import RateLimitControl from "@/components/builder/RateLimitControl";
 import { Button } from "@/components/ui/button";
+import { ButtonGroup } from "@/components/ui/button-group";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { ThemeLogo } from "@/components/custom/theme-logo";
 import { ThemeToggle } from "@/components/custom/theme-toggle";
 import {
@@ -229,15 +236,28 @@ const FormBuilder = ({ form }: { form: Form }) => {
           {/* Tier 1: Minimal Top Chrome */}
           <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-md">
             <div className="mx-auto flex w-full max-w-[96rem] items-center justify-between gap-4 px-5 py-2.5 sm:px-6 lg:px-10">
-              <button
-                type="button"
-                onClick={() => checkAndNavigate("/console")}
-                className="flex size-9 items-center justify-center rounded-lg p-1 text-foreground transition-colors hover:bg-muted"
-                aria-label="Back to console"
-                title="Back to console"
-              >
-                <ThemeLogo className="size-7" />
-              </button>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        onClick={() => checkAndNavigate("/console")}
+                        className="flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-foreground transition-colors hover:bg-muted"
+                        aria-label="Back to console"
+                      />
+                    }
+                  >
+                    <span className="relative flex size-8 shrink-0 items-center justify-center">
+                      <ThemeLogo />
+                    </span>
+                    <span className="hidden font-mono text-base font-semibold uppercase tracking-[0.04em] text-foreground sm:inline">
+                      FORMORA
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">Back to console</TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
 
               <div className="flex items-center gap-2.5">
                 {isPublished && (
@@ -369,9 +389,9 @@ const FormBuilder = ({ form }: { form: Form }) => {
                 </div>
               </div>
 
-              {/* Right: Preview & Save on top, Access & Rate Limit below */}
-              <div className="flex shrink-0 flex-col items-start gap-2.5 lg:items-end">
-                <div className="flex items-center gap-2">
+              {/* Right: Preview & Save ButtonGroup on top, Access & Rate Limit ButtonGroup below */}
+              <div className="flex w-full shrink-0 flex-col items-start gap-2.5 lg:w-auto lg:items-end">
+                <ButtonGroup>
                   <PreviewDialogBtn
                     isPreviewing={isPreviewing}
                     onClick={() => setIsPreviewing((current) => !current)}
@@ -384,19 +404,18 @@ const FormBuilder = ({ form }: { form: Form }) => {
                       setSavedContent(currentContent);
                     }}
                   />
-                </div>
+                </ButtonGroup>
 
-                <div className="flex flex-wrap items-center gap-3.5">
+                <ButtonGroup className="w-full sm:w-auto">
                   <ResponsePolicyControl
                     formId={String(form.id)}
                     initialPolicy={form.responsePolicy ?? "ONE_PER_BROWSER"}
                   />
-                  <div className="hidden h-4 w-px bg-border/60 sm:block" />
                   <RateLimitControl
                     formId={String(form.id)}
                     initialRateLimit={form.rateLimitPerHour}
                   />
-                </div>
+                </ButtonGroup>
               </div>
             </div>
           </section>

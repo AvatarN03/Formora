@@ -11,6 +11,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { toast } from "@/components/ui/toast";
 
 type ResponsePolicy = "UNLIMITED" | "ONE_PER_BROWSER";
@@ -53,30 +59,36 @@ export default function ResponsePolicyControl({
   };
 
   return (
-    <div className="flex items-center gap-2">
-      <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-        <ShieldCheck className="size-3.5" aria-hidden="true" />
-        <span>Access</span>
-      </span>
-      <Select
-        value={policy}
-        onValueChange={(value) => void updatePolicy(value as ResponsePolicy)}
-        disabled={isSaving}
-      >
-        <SelectTrigger
-          size="sm"
-          className="h-8 w-[168px] rounded-lg border-border/70 bg-card/80 text-xs text-foreground hover:bg-muted/60"
-          aria-label="Response policy"
-        >
-          <SelectValue>
-            {policy === "ONE_PER_BROWSER" ? "One per browser" : "Unlimited responses"}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="ONE_PER_BROWSER">One per browser</SelectItem>
-          <SelectItem value="UNLIMITED">Unlimited responses</SelectItem>
-        </SelectContent>
-      </Select>
-    </div>
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger render={<div className="flex min-w-0 flex-1 sm:flex-initial" />}>
+          <Select
+            value={policy}
+            onValueChange={(value) => void updatePolicy(value as ResponsePolicy)}
+            disabled={isSaving}
+          >
+            <SelectTrigger
+              size="sm"
+              className="h-8 w-full justify-between rounded-l-lg rounded-r-none border-transparent bg-primary px-2.5 text-xs font-medium text-primary-foreground shadow-2xs transition-colors hover:bg-primary/90 focus-visible:border-primary focus-visible:ring-primary/30 sm:w-[176px] sm:px-3 dark:bg-primary dark:hover:bg-primary/90 [&_svg]:text-primary-foreground"
+              aria-label="Response policy"
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
+                <SelectValue className="truncate">
+                  {policy === "ONE_PER_BROWSER" ? "One per browser" : "Unlimited responses"}
+                </SelectValue>
+              </span>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ONE_PER_BROWSER">One per browser</SelectItem>
+              <SelectItem value="UNLIMITED">Unlimited responses</SelectItem>
+            </SelectContent>
+          </Select>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">
+          Response access — allow one submission per browser or unlimited responses.
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
