@@ -90,25 +90,73 @@ export const FormElements: FormElementType = {
     Radio: RadioFormElement,
 }
 
-export const LayoutElements: FormElement[] = [
-    FormElements.H1,
-    FormElements.H2,
-    FormElements.Label,
-    FormElements.Paragraph,
-    FormElements.Separator,
-    FormElements.Spacer,
+export const ELEMENT_DESCRIPTIONS: Record<ElementsType, string> = {
+    TextField: "Single-line text input",
+    TextArea: "Multi-line long response",
+    EmailField: "Email address with validation",
+    PhoneField: "Phone number input",
+    URLField: "Website link (http/https)",
+    NumberField: "Numeric value with bounds",
+    Select: "Dropdown option picker",
+    Radio: "Single-choice radio group",
+    Checkbox: "Single toggle or multi-select",
+    DatePicker: "Calendar date selector",
+    RatingField: "Interactive star rating scale",
+    H1: "Primary section heading",
+    H2: "Secondary subheading",
+    Label: "Standalone field label",
+    Paragraph: "Supporting descriptive copy",
+    Separator: "Horizontal divider rule",
+    Spacer: "Vertical spacing block",
+}
+
+export type ElementCategory = {
+    id: string
+    label: string
+    elements: FormElement[]
+}
+
+export const ElementCategories: ElementCategory[] = [
+    {
+        id: "text-input",
+        label: "Text & Input",
+        elements: [
+            FormElements.TextField,
+            FormElements.TextArea,
+            FormElements.EmailField,
+            FormElements.PhoneField,
+            FormElements.URLField,
+            FormElements.NumberField,
+        ],
+    },
+    {
+        id: "selection-rating",
+        label: "Selection & Rating",
+        elements: [
+            FormElements.Select,
+            FormElements.Radio,
+            FormElements.Checkbox,
+            FormElements.DatePicker,
+            FormElements.RatingField,
+        ],
+    },
+    {
+        id: "layout-copy",
+        label: "Layout & Copy",
+        elements: [
+            FormElements.H1,
+            FormElements.H2,
+            FormElements.Label,
+            FormElements.Paragraph,
+            FormElements.Separator,
+            FormElements.Spacer,
+        ],
+    },
 ]
 
+export const LayoutElements: FormElement[] = ElementCategories[2].elements
+
 export const FormFieldElements: FormElement[] = [
-    FormElements.TextField,
-    FormElements.TextArea,
-    FormElements.EmailField,
-    FormElements.PhoneField,
-    FormElements.URLField,
-    FormElements.NumberField,
-    FormElements.RatingField,
-    FormElements.DatePicker,
-    FormElements.Select,
-    FormElements.Checkbox,
-    FormElements.Radio,
+    ...ElementCategories[0].elements,
+    ...ElementCategories[1].elements,
 ]

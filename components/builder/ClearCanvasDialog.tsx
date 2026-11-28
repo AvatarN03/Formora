@@ -59,7 +59,7 @@ export function ClearCanvasDialog({
               <Trash2 className="size-5" />
             </div>
             <DialogTitle className="text-base font-semibold text-foreground">
-              Clear all fields?
+              Reset this form?
             </DialogTitle>
             <DialogDescription className="text-sm text-muted-foreground">
               This will permanently remove every field from your canvas. This
@@ -106,7 +106,7 @@ export function ClearCanvasDialog({
               onClick={handleConfirm}
               className="rounded-lg bg-destructive text-destructive-foreground hover:bg-destructive/90 disabled:opacity-40"
             >
-              Clear all fields
+              Reset form
             </Button>
           </DialogFooter>
         </DialogContent>
