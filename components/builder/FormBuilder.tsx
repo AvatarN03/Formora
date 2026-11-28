@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { Form } from "@prisma/client";
-import { ArrowLeft, Check, EyeOff, FileText, Pencil, X } from "lucide-react";
+import { EyeOff } from "lucide-react";
 import { DragDropProvider } from "@dnd-kit/react";
 
 import PreviewDialogBtn from "@/components/builder/PreviewDialogBtn";
@@ -11,16 +11,7 @@ import SaveFormBtn from "@/components/builder/SaveFormBtn";
 import ResponsePolicyControl from "@/components/builder/ResponsePolicyControl";
 import RateLimitControl from "@/components/builder/RateLimitControl";
 import { Button } from "@/components/ui/button";
-import { ButtonGroup } from "@/components/ui/button-group";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
+import { ThemeLogo } from "@/components/custom/theme-logo";
 import { ThemeToggle } from "@/components/custom/theme-toggle";
 import {
   saveFormContent,
@@ -97,6 +88,33 @@ const FormBuilder = ({ form }: { form: Form }) => {
     setSavedContent(currentContent);
   }, [form.id, currentContent]);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        if (!hasUnsavedChanges) return;
+        void handleSave()
+          .then(() => {
+            toast.add({
+              title: "Form saved",
+              description: "Your form structure is up to date.",
+              type: "success",
+            });
+          })
+          .catch(() => {
+            toast.add({
+              title: "Unable to save form",
+              description: "Please try again.",
+              type: "error",
+            });
+          });
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [hasUnsavedChanges, handleSave]);
+
   /* ── Unsaved changes guard ── */
   const {
     checkAndNavigate,
@@ -114,6 +132,7 @@ const FormBuilder = ({ form }: { form: Form }) => {
   });
 
   const saveFormName = async () => {
+    if (isSavingName) return;
     const nextName = draftName.trim();
     if (!nextName || nextName === formName) {
       setDraftName(formName);
@@ -139,9 +158,17 @@ const FormBuilder = ({ form }: { form: Form }) => {
   };
 
   const saveFormDescription = async () => {
+    if (isSavingDescription) return;
+    const nextDescription = draftDescription.trim();
+    if (nextDescription === formDescription.trim()) {
+      setDraftDescription(formDescription);
+      setIsEditingDescription(false);
+      return;
+    }
+
     setIsSavingDescription(true);
     try {
-      const saved = await updateFormDescription(String(form.id), draftDescription);
+      const saved = await updateFormDescription(String(form.id), nextDescription);
       setFormDescription(saved);
       setDraftDescription(saved);
       setIsEditingDescription(false);
@@ -197,210 +224,22 @@ const FormBuilder = ({ form }: { form: Form }) => {
         onClose={() => setPublishedUrl(null)}
       />
 
-      <Dialog
-        open={isEditingDescription}
-        onOpenChange={(open) => {
-          setIsEditingDescription(open);
-          if (!open) setDraftDescription(formDescription);
-        }}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Edit form description</DialogTitle>
-            <DialogDescription>
-              Shown at the top of your published form and preview.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2">
-            <Textarea
-              maxLength={FORM_DESCRIPTION_MAX_LENGTH}
-              rows={2}
-              value={draftDescription}
-              onChange={(event) => setDraftDescription(event.target.value)}
-              placeholder="Describe what this form is for (optional)"
-              className="min-h-20 resize-none"
-            />
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              {draftDescription.trim().length > FORM_DESCRIPTION_MAX_LENGTH ? (
-                <span className="text-destructive">
-                  Description must be {FORM_DESCRIPTION_MAX_LENGTH} characters or less.
-                </span>
-              ) : (
-                <span>Keep it concise (up to {FORM_DESCRIPTION_MAX_LENGTH} characters).</span>
-              )}
-              <span
-                className={cn(
-                  "font-mono text-[11px] tabular-nums",
-                  draftDescription.length > FORM_DESCRIPTION_MAX_LENGTH
-                    ? "text-destructive"
-                    : draftDescription.length >= FORM_DESCRIPTION_MAX_LENGTH - 10
-                      ? "text-amber-600 dark:text-amber-400"
-                      : "text-muted-foreground",
-                )}
-              >
-                {draftDescription.length}/{FORM_DESCRIPTION_MAX_LENGTH}
-              </span>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                setDraftDescription(formDescription);
-                setIsEditingDescription(false);
-              }}
-              disabled={isSavingDescription}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={() => void saveFormDescription()}
-              disabled={
-                isSavingDescription ||
-                draftDescription.trim().length > FORM_DESCRIPTION_MAX_LENGTH
-              }
-            >
-              {isSavingDescription ? "Saving..." : "Save description"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
       <DragDropProvider>
         <main className="flex min-h-screen flex-col bg-background text-foreground">
-          <nav className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-md">
-            <div className="mx-auto flex w-full max-w-[96rem] flex-wrap items-center justify-between gap-4 px-5 py-3 sm:px-6 lg:px-10">
-              {/* Left: Back Button (intercepted by guard) & Form Title */}
-              <div className="flex min-w-0 items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => checkAndNavigate("/console")}
-                  className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-card/60 text-muted-foreground shadow-2xs transition-colors hover:border-border hover:bg-accent hover:text-foreground"
-                  aria-label="Back to workspace"
-                >
-                  <ArrowLeft className="size-4" />
-                </button>
+          {/* Tier 1: Minimal Top Chrome */}
+          <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-md">
+            <div className="mx-auto flex w-full max-w-[96rem] items-center justify-between gap-4 px-5 py-2.5 sm:px-6 lg:px-10">
+              <button
+                type="button"
+                onClick={() => checkAndNavigate("/console")}
+                className="flex size-9 items-center justify-center rounded-lg p-1 text-foreground transition-colors hover:bg-muted"
+                aria-label="Back to console"
+                title="Back to console"
+              >
+                <ThemeLogo className="size-7" />
+              </button>
 
-                {isEditingName ? (
-                  <div className="flex min-w-0 items-center gap-1.5">
-                    <input
-                      autoFocus
-                      value={draftName}
-                      onChange={(event) => setDraftName(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") void saveFormName();
-                        if (event.key === "Escape") {
-                          setDraftName(formName);
-                          setIsEditingName(false);
-                        }
-                      }}
-                      className="h-9 w-48 rounded-lg border border-primary bg-background px-2.5 text-sm font-semibold text-foreground shadow-xs outline-none focus:ring-2 focus:ring-primary/20 sm:w-64"
-                      aria-label="Form name"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void saveFormName()}
-                      disabled={isSavingName}
-                      className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-2xs hover:bg-primary/90 disabled:opacity-50"
-                      aria-label="Save form name"
-                    >
-                      <Check className="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setDraftName(formName);
-                        setIsEditingName(false);
-                      }}
-                      className="flex size-8 items-center justify-center rounded-lg border border-border/70 bg-card text-muted-foreground hover:bg-accent hover:text-foreground"
-                      aria-label="Cancel editing form name"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setIsEditingName(true)}
-                    className="group flex min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-left transition-colors hover:bg-muted/50"
-                    title="Click to rename"
-                  >
-                    <span className="truncate text-base font-semibold tracking-tight text-foreground sm:text-lg">
-                      {formName}
-                    </span>
-                    <Pencil className="size-3.5 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-foreground" />
-                  </button>
-                )}
-
-                {/* Unsaved dot indicator */}
-                {hasUnsavedChanges && (
-                  <span
-                    title="Unsaved changes"
-                    className="size-2 shrink-0 rounded-full bg-amber-500"
-                  />
-                )}
-
-                {/* Published / Draft badge */}
-                <span
-                  className={cn(
-                    "hidden items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium tracking-wide sm:inline-flex border",
-                    isPublished
-                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                      : "border-border/70 bg-muted/40 text-muted-foreground",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "size-1.5 rounded-full",
-                      isPublished
-                        ? "bg-emerald-500 animate-pulse"
-                        : "bg-muted-foreground/50",
-                    )}
-                  />
-                  {isPublished ? "Published" : "Draft"}
-                </span>
-              </div>
-
-              {/* Right: Actions */}
               <div className="flex items-center gap-2.5">
-                <ButtonGroup className="gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setDraftDescription(formDescription);
-                      setIsEditingDescription(true);
-                    }}
-                    className="hidden h-9 gap-1.5 rounded-lg border-border/70 bg-card/60 text-xs text-muted-foreground hover:text-foreground sm:inline-flex"
-                    title="Edit form description"
-                  >
-                    <FileText className="size-3.5" />
-                    <span>Description</span>
-                  </Button>
-                  <ResponsePolicyControl
-                    formId={String(form.id)}
-                    initialPolicy={form.responsePolicy ?? "ONE_PER_BROWSER"}
-                  />
-                  <RateLimitControl
-                    formId={String(form.id)}
-                    initialRateLimit={form.rateLimitPerHour}
-                  />
-                  <PreviewDialogBtn
-                    isPreviewing={isPreviewing}
-                    onClick={() => setIsPreviewing((current) => !current)}
-                  />
-                  <SaveFormBtn
-                    formId={String(form.id)}
-                    elements={elements}
-                    onSaved={() => {
-                      setSavedContent(currentContent);
-                    }}
-                  />
-                </ButtonGroup>
-
                 {isPublished && (
                   <Button
                     type="button"
@@ -408,7 +247,7 @@ const FormBuilder = ({ form }: { form: Form }) => {
                     size="sm"
                     onClick={() => void handleUnpublish()}
                     disabled={isUnpublishing}
-                    className="h-9 gap-1.5 rounded-lg border-border/70 bg-card/60 px-3 text-xs text-muted-foreground hover:text-foreground"
+                    className="h-8 gap-1.5 rounded-lg border-border/70 bg-card/60 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
                   >
                     <EyeOff className="size-3.5" />
                     <span>{isUnpublishing ? "Pausing..." : "Unpublish"}</span>
@@ -429,13 +268,140 @@ const FormBuilder = ({ form }: { form: Form }) => {
                   />
                 )}
 
-                <div className="h-5 w-px bg-border/60" />
+                <div className="h-4 w-px bg-border/60" />
                 <ThemeToggle />
               </div>
             </div>
-          </nav>
+          </header>
 
-          <div className="builder-workspace relative flex min-h-[calc(100vh-65px)] w-full grow overflow-y-auto p-4 sm:p-6 lg:p-8">
+          {/* Tier 2: Swiss Modern Form Header & Controls */}
+          <section className="border-b border-border/60 bg-background">
+            <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-5 px-5 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:px-10 lg:py-6">
+              {/* Left: Double-click editable Title & Description */}
+              <div className="min-w-0 flex-1 max-w-3xl">
+                {isEditingName ? (
+                  <input
+                    autoFocus
+                    value={draftName}
+                    onChange={(event) => setDraftName(event.target.value)}
+                    onBlur={() => void saveFormName()}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault();
+                        void saveFormName();
+                      }
+                      if (event.key === "Escape") {
+                        setDraftName(formName);
+                        setIsEditingName(false);
+                      }
+                    }}
+                    disabled={isSavingName}
+                    className="w-full border-b-2 border-primary bg-transparent pb-1 text-2xl font-bold tracking-[-0.03em] text-foreground outline-none sm:text-3xl"
+                    aria-label="Form name"
+                  />
+                ) : (
+                  <div>
+                    <h1
+                      onDoubleClick={() => {
+                        setDraftName(formName);
+                        setIsEditingName(true);
+                      }}
+                      title="Double-click to rename"
+                      className="inline-block max-w-full cursor-text truncate border-b border-border/50 pb-1 text-2xl font-bold tracking-[-0.03em] text-foreground transition-colors hover:border-foreground/35 hover:text-foreground/85 sm:text-3xl"
+                    >
+                      {formName}
+                    </h1>
+                  </div>
+                )}
+
+                <div className="mt-3">
+                  {isEditingDescription ? (
+                    <div className="flex items-center gap-3">
+                      <input
+                        autoFocus
+                        maxLength={FORM_DESCRIPTION_MAX_LENGTH}
+                        value={draftDescription}
+                        onChange={(event) => setDraftDescription(event.target.value)}
+                        onBlur={() => void saveFormDescription()}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            void saveFormDescription();
+                          }
+                          if (event.key === "Escape") {
+                            setDraftDescription(formDescription);
+                            setIsEditingDescription(false);
+                          }
+                        }}
+                        disabled={isSavingDescription}
+                        placeholder="Add a short form description..."
+                        className="w-full max-w-2xl border-b border-primary bg-transparent pb-1 text-sm leading-relaxed text-foreground outline-none placeholder:text-muted-foreground/50"
+                        aria-label="Form description"
+                      />
+                      <span
+                        className={cn(
+                          "shrink-0 font-mono text-[10px] tabular-nums",
+                          draftDescription.length >= FORM_DESCRIPTION_MAX_LENGTH - 10
+                            ? "text-amber-600 dark:text-amber-400"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {draftDescription.length}/{FORM_DESCRIPTION_MAX_LENGTH}
+                      </span>
+                    </div>
+                  ) : (
+                    <p
+                      onDoubleClick={() => {
+                        setDraftDescription(formDescription);
+                        setIsEditingDescription(true);
+                      }}
+                      title="Double-click to edit description"
+                      className={cn(
+                        "inline-block max-w-2xl cursor-text border-b border-border/40 pb-1 text-sm leading-relaxed transition-colors hover:border-foreground/35",
+                        formDescription
+                          ? "text-muted-foreground hover:text-foreground/85"
+                          : "italic text-muted-foreground/55 hover:text-muted-foreground",
+                      )}
+                    >
+                      {formDescription || "Double-click to add a short description..."}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {/* Right: Preview & Save on top, Access & Rate Limit below */}
+              <div className="flex shrink-0 flex-col items-start gap-2.5 lg:items-end">
+                <div className="flex items-center gap-2">
+                  <PreviewDialogBtn
+                    isPreviewing={isPreviewing}
+                    onClick={() => setIsPreviewing((current) => !current)}
+                  />
+                  <SaveFormBtn
+                    formId={String(form.id)}
+                    elements={elements}
+                    hasUnsavedChanges={hasUnsavedChanges}
+                    onSaved={() => {
+                      setSavedContent(currentContent);
+                    }}
+                  />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3.5">
+                  <ResponsePolicyControl
+                    formId={String(form.id)}
+                    initialPolicy={form.responsePolicy ?? "ONE_PER_BROWSER"}
+                  />
+                  <div className="hidden h-4 w-px bg-border/60 sm:block" />
+                  <RateLimitControl
+                    formId={String(form.id)}
+                    initialRateLimit={form.rateLimitPerHour}
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div className="builder-workspace relative flex w-full flex-1 p-4 sm:p-6 lg:p-8">
             {isPreviewing ? (
               <FormPreview
                 form={{ name: formName, description: formDescription }}

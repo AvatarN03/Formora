@@ -39,7 +39,7 @@ export default async function FormPreviewPage({
   const elements = parseContent(form.content);
 
   return (
-    <main className="min-h-screen bg-background px-4 py-8 text-foreground sm:px-6 lg:py-12">
+    <main className="min-h-[calc(100vh-65px)] bg-background px-4 py-8 text-foreground sm:px-6 lg:py-12">
       <div className="mx-auto max-w-7xl">
         <div className="mb-8 flex items-center justify-between gap-4 border-b border-border/60 pb-5">
           <Link

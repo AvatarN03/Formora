@@ -53,8 +53,11 @@ export default function ResponsePolicyControl({
   };
 
   return (
-    <div className="hidden items-center gap-2 md:flex">
-      <ShieldCheck className="size-3.5 text-muted-foreground" aria-hidden="true" />
+    <div className="flex items-center gap-2">
+      <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <ShieldCheck className="size-3.5" aria-hidden="true" />
+        <span>Access</span>
+      </span>
       <Select
         value={policy}
         onValueChange={(value) => void updatePolicy(value as ResponsePolicy)}
@@ -62,10 +65,12 @@ export default function ResponsePolicyControl({
       >
         <SelectTrigger
           size="sm"
-          className="h-8 w-[172px] rounded-lg border-border/70 bg-card/60 text-xs text-foreground"
+          className="h-8 w-[168px] rounded-lg border-border/70 bg-card/80 text-xs text-foreground hover:bg-muted/60"
           aria-label="Response policy"
         >
-          <SelectValue />
+          <SelectValue>
+            {policy === "ONE_PER_BROWSER" ? "One per browser" : "Unlimited responses"}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="ONE_PER_BROWSER">One per browser</SelectItem>

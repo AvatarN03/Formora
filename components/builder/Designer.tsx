@@ -155,11 +155,10 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
         {/* Canvas Header */}
         <div className="mb-6 flex w-full items-center justify-between border-b border-border/60 pb-3.5">
           <div className="flex items-center gap-2.5">
-            {/* Form name badge */}
-            <span className="max-w-[220px] truncate text-sm font-semibold tracking-tight text-foreground sm:max-w-xs">
-              {formName || "Untitled Form"}
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              Form Canvas
             </span>
-            <span className="rounded-full bg-muted/70 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+            <span className="rounded-full bg-muted/70 px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
               {elements.length}{" "}
               {elements.length === 1 ? "field" : "fields"}
             </span>

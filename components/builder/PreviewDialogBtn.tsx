@@ -15,7 +15,7 @@ export default function PreviewDialogBtn({
       type="button"
       variant="outline"
       size="sm"
-      className="h-9 gap-1.5 rounded-lg border-border/70 bg-card/60 px-3 text-xs font-medium text-foreground shadow-2xs hover:bg-accent hover:text-accent-foreground"
+      className="h-8 gap-1.5 rounded-lg border-border/70 bg-card/80 px-3 text-xs font-medium text-foreground shadow-2xs hover:bg-muted hover:text-foreground"
       onClick={onClick}
     >
       {isPreviewing ? (

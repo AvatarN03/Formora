@@ -54,8 +54,11 @@ export default function RateLimitControl({
   };
 
   return (
-    <div className="hidden items-center gap-2 md:flex">
-      <Gauge className="size-3.5 text-muted-foreground" aria-hidden="true" />
+    <div className="flex items-center gap-2">
+      <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        <Gauge className="size-3.5" aria-hidden="true" />
+        <span>Rate limit</span>
+      </span>
       <Select
         value={String(rateLimit)}
         onValueChange={(value) => value && void updateLimit(value)}
@@ -63,10 +66,12 @@ export default function RateLimitControl({
       >
         <SelectTrigger
           size="sm"
-          className="h-8 w-[172px] rounded-lg border-border/70 bg-card/60 text-xs text-foreground"
+          className="h-8 w-[180px] rounded-lg border-border/70 bg-card/80 text-xs text-foreground hover:bg-muted/60"
           aria-label="Network response limit"
         >
-          <SelectValue />
+          <SelectValue>
+            {rateLimit === 0 ? "Network limit off" : `${rateLimit} per network / hour`}
+          </SelectValue>
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (

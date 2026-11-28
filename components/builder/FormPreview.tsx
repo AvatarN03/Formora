@@ -17,8 +17,8 @@ export default function FormPreview({
 }) {
   return (
     <section className="mx-auto w-full max-w-2xl rounded-2xl border border-border/70 bg-card p-6 shadow-xs sm:p-8">
-      <div className="mb-6 flex items-center justify-between gap-4">
-        {onBack ? (
+      {onBack ? (
+        <div className="mb-6 flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={onBack}
@@ -27,13 +27,11 @@ export default function FormPreview({
             <ArrowLeft className="size-3.5" />
             Back to builder
           </button>
-        ) : (
-          <span />
-        )}
-        <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary">
-          Live Preview
-        </span>
-      </div>
+          <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-primary">
+            Live Preview
+          </span>
+        </div>
+      ) : null}
 
       <div className="border-b border-border/60 pb-6">
         <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">

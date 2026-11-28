@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { UserButton } from "@clerk/nextjs";
 
@@ -11,6 +14,13 @@ interface DashboardHeaderProps {
 }
 
 export function DashboardHeader({ name, email }: DashboardHeaderProps) {
+  const pathname = usePathname();
+
+  // The builder route renders its own unified sticky studio header.
+  if (pathname && /^\/builder\/[^/]+$/.test(pathname)) {
+    return null;
+  }
+
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-background/88 backdrop-blur-[14px]">
       <div className="mx-auto flex min-h-16 max-w-[96rem] items-center justify-between px-5 py-3 sm:px-6 lg:px-10">

@@ -61,7 +61,7 @@ export default function PublishFormBtn({
       <Button
         type="button"
         size="sm"
-        className="h-9 gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-2xs hover:bg-primary/90 disabled:opacity-60"
+        className="h-8 gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-2xs hover:bg-primary/90 disabled:opacity-60"
         onClick={() => setIsConfirmOpen(true)}
         disabled={isPublishing}
       >

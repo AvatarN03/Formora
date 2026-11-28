@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Save, X } from "lucide-react";
 import {
   Dialog,
@@ -32,6 +33,7 @@ export function useUnsavedChangesGuard({
   onSave,
   onDiscard,
 }: UnsavedChangesGuardProps) {
+  const router = useRouter();
   const [pendingUrl, setPendingUrl] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -51,7 +53,7 @@ export function useUnsavedChangesGuard({
   /* ── In-app navigation interceptor ── */
   const checkAndNavigate = (url: string) => {
     if (!hasUnsavedChanges) {
-      window.location.href = url;
+      router.push(url);
       return;
     }
     setPendingUrl(url);
@@ -64,7 +66,7 @@ export function useUnsavedChangesGuard({
       await onSave();
       const targetUrl = pendingUrl;
       setPendingUrl(null);
-      window.location.href = targetUrl;
+      router.push(targetUrl);
     } catch (error) {
       toast.add({
         title: "Unable to save changes",
@@ -81,7 +83,7 @@ export function useUnsavedChangesGuard({
     const url = pendingUrl;
     setPendingUrl(null);
     onDiscard();
-    window.location.href = url;
+    router.push(url);
   };
 
   const handleCancel = () => setPendingUrl(null);
