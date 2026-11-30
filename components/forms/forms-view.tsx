@@ -166,7 +166,7 @@ export function FormsView({ forms }: FormsViewProps) {
 
   return (
     <TooltipProvider delay={150}>
-      <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/60 shadow-xs">
+      <div className="overflow-hidden rounded-xl border border-border/60 bg-card/60 shadow-xs">
         <FilterTabsBar
           tabs={FILTER_TABS}
           activeTab={activeTab}

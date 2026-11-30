@@ -152,7 +152,7 @@ export function FormIdentity({ form }: { form: FormItem }) {
             {relativeDate(form.createdAt)}
           </span>
         </div>
-        <p className="mt-0.5 truncate text-xs text-muted-foreground">
+        <p className="mt-0.5 hidden truncate text-xs text-muted-foreground md:block">
           {form.description || "No description yet."}
         </p>
         <span

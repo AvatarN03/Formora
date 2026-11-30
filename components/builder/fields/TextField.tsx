@@ -28,7 +28,7 @@ export const TextFieldFormElement: FormElement = {
     },
 
     designerComponent: ({ element }) => (
-        <div className="w-full rounded-xl border border-border/70 bg-card/90 p-4 shadow-2xs">
+        <div className="w-full rounded-lg border border-border/70 bg-card/90 p-4 shadow-2xs">
             <div className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground">
                 <Text className="size-4 text-primary" />
                 <span>{String(element.extraAttributes?.label ?? "Text Field")}</span>
@@ -39,7 +39,7 @@ export const TextFieldFormElement: FormElement = {
                 className="cursor-text rounded-lg border-border/70 bg-background/50 text-foreground"
             />
             {element.extraAttributes?.helperText ? (
-                <p className="mt-2 text-xs text-muted-foreground">{String(element.extraAttributes.helperText)}</p>
+                <p className="mt-2 hidden text-xs text-muted-foreground sm:block">{String(element.extraAttributes.helperText)}</p>
             ) : null}
         </div>
     ),

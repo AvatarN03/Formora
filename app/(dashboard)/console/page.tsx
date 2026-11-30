@@ -62,7 +62,7 @@ export default async function ConsolePage() {
             <h2 className="text-xs font-mono uppercase tracking-[0.14em] text-muted-foreground font-semibold">
               Forms Library
             </h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="hidden md:block text-xs text-muted-foreground">
               Open the builder, review responses, or share a published link.
             </p>
           </div>

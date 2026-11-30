@@ -29,7 +29,7 @@ export const TextAreaFormElement: FormElement = {
   }),
   designerBtn: { icon: AlignLeft, label: "Long Text" },
   designerComponent: ({ element }) => (
-    <div className="w-full rounded-xl border border-border/70 bg-card/90 p-4 shadow-2xs">
+    <div className="w-full rounded-lg border border-border/70 bg-card/90 p-4 shadow-2xs">
       <div className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground">
         <AlignLeft className="size-4 text-primary" />
         <span>{String(element.extraAttributes?.label ?? "Long Answer")}</span>
@@ -44,7 +44,7 @@ export const TextAreaFormElement: FormElement = {
         className="resize-none rounded-lg border-border/70 bg-background/50 text-foreground"
       />
       {element.extraAttributes?.helperText ? (
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="mt-2 hidden text-xs text-muted-foreground sm:block">
           {String(element.extraAttributes.helperText)}
         </p>
       ) : null}
@@ -78,7 +78,7 @@ export const EmailFieldFormElement: FormElement = {
   }),
   designerBtn: { icon: Mail, label: "Email" },
   designerComponent: ({ element }) => (
-    <div className="w-full rounded-xl border border-border/70 bg-card/90 p-4 shadow-2xs">
+    <div className="w-full rounded-lg border border-border/70 bg-card/90 p-4 shadow-2xs">
       <div className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground">
         <Mail className="size-4 text-primary" />
         <span>{String(element.extraAttributes?.label ?? "Email Address")}</span>
@@ -91,7 +91,7 @@ export const EmailFieldFormElement: FormElement = {
         className="rounded-lg border-border/70 bg-background/50 text-foreground"
       />
       {element.extraAttributes?.helperText ? (
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="mt-2 hidden text-xs text-muted-foreground sm:block">
           {String(element.extraAttributes.helperText)}
         </p>
       ) : null}
@@ -122,7 +122,7 @@ export const PhoneFieldFormElement: FormElement = {
   }),
   designerBtn: { icon: Phone, label: "Phone" },
   designerComponent: ({ element }) => (
-    <div className="w-full rounded-xl border border-border/70 bg-card/90 p-4 shadow-2xs">
+    <div className="w-full rounded-lg border border-border/70 bg-card/90 p-4 shadow-2xs">
       <div className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground">
         <Phone className="size-4 text-primary" />
         <span>{String(element.extraAttributes?.label ?? "Phone Number")}</span>
@@ -135,7 +135,7 @@ export const PhoneFieldFormElement: FormElement = {
         className="rounded-lg border-border/70 bg-background/50 text-foreground"
       />
       {element.extraAttributes?.helperText ? (
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="mt-2 hidden text-xs text-muted-foreground sm:block">
           {String(element.extraAttributes.helperText)}
         </p>
       ) : null}
@@ -166,7 +166,7 @@ export const URLFieldFormElement: FormElement = {
   }),
   designerBtn: { icon: Link2, label: "Website URL" },
   designerComponent: ({ element }) => (
-    <div className="w-full rounded-xl border border-border/70 bg-card/90 p-4 shadow-2xs">
+    <div className="w-full rounded-lg border border-border/70 bg-card/90 p-4 shadow-2xs">
       <div className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground">
         <Link2 className="size-4 text-primary" />
         <span>{String(element.extraAttributes?.label ?? "Website URL")}</span>
@@ -179,7 +179,7 @@ export const URLFieldFormElement: FormElement = {
         className="rounded-lg border-border/70 bg-background/50 text-foreground"
       />
       {element.extraAttributes?.helperText ? (
-        <p className="mt-2 text-xs text-muted-foreground">
+        <p className="mt-2 hidden text-xs text-muted-foreground sm:block">
           {String(element.extraAttributes.helperText)}
         </p>
       ) : null}
@@ -212,7 +212,7 @@ export const RatingFieldFormElement: FormElement = {
   designerComponent: ({ element }) => {
     const maxRating = Math.min(10, Math.max(3, Number(element.extraAttributes?.maxRating ?? 5) || 5));
     return (
-      <div className="w-full rounded-xl border border-border/70 bg-card/90 p-4 shadow-2xs">
+      <div className="w-full rounded-lg border border-border/70 bg-card/90 p-4 shadow-2xs">
         <div className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground">
           <Star className="size-4 text-primary" />
           <span>{String(element.extraAttributes?.label ?? "Rating")}</span>
@@ -229,7 +229,7 @@ export const RatingFieldFormElement: FormElement = {
           ))}
         </div>
         {element.extraAttributes?.helperText ? (
-          <p className="mt-2 text-xs text-muted-foreground">
+          <p className="mt-2 hidden text-xs text-muted-foreground sm:block">
             {String(element.extraAttributes.helperText)}
           </p>
         ) : null}

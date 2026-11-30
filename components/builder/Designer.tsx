@@ -186,7 +186,7 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[96rem] flex-col">
+    <div className="mx-auto flex w-full max-w-384 flex-col">
       <p id="designer-drag-instructions" className="sr-only">
         Element palette and form canvas. Add, reorder, and configure form fields.
       </p>
@@ -195,6 +195,7 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
       <div className="mb-3 hidden w-full lg:grid lg:grid-cols-12 lg:items-center">
         <div className="flex items-center justify-between gap-2 px-1 pr-4 lg:col-span-4">
           <div className="flex items-center gap-2">
+            <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground">
               {selectedElement ? "Field Properties" : "Element Palette"}
             </span>
@@ -205,6 +206,7 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
         </div>
         <div className="flex items-center justify-between gap-2 pl-6 pr-1 lg:col-span-8">
           <div className="flex items-center gap-2">
+            <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground">
               Form Canvas
             </span>
@@ -232,7 +234,7 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
         </div>
       </div>
 
-      <div className="flex w-full flex-col overflow-clip rounded-2xl border border-border/80 bg-card/95 shadow-sm ring-1 ring-border/20">
+      <div className="flex w-full flex-col overflow-clip rounded-lg border border-border/80 bg-card/95 shadow-sm ring-1 ring-primary/10">
         {/* Mobile Drawer Backdrop */}
         <div
           aria-hidden={!mobileDrawerOpen}
@@ -269,20 +271,33 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
         ref={canvasRef}
         onClick={() => setSelectedElementId(undefined)}
         className={cn(
-          "min-w-0 bg-background/40 p-4 transition-all sm:p-6 lg:col-span-8 lg:p-8",
+          // Full-bleed on mobile: the canvas owns the whole column, no parent padding.
+          "min-w-0 bg-background/40 p-0 transition-all sm:p-5 lg:col-span-8 lg:p-8",
           isDragging && "bg-primary/[0.02]",
         )}
       >
         <div
           className={cn(
-            "mx-auto flex h-full w-full max-w-3xl flex-col rounded-2xl border bg-card p-4 shadow-xs transition-all sm:p-6 lg:p-8",
+            // No border/rounding below lg so the workbench frame is the only visible border.
+            "relative mx-auto flex h-full w-full max-w-3xl flex-col bg-card p-3 transition-all sm:p-5 lg:rounded-lg lg:border lg:p-8 lg:shadow-xs",
             isDragging
-              ? "border-primary/50 ring-2 ring-primary/20 bg-card/95"
-              : "border-border/70",
+              ? "bg-primary/[0.02] ring-2 ring-inset ring-primary/25 lg:border-primary/50 lg:bg-card/95 lg:ring-primary/20"
+              : "lg:border-border/70",
           )}
         >
+          {/* Subtle warm accent along the top edge of the canvas */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg"
+          >
+            <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-primary/5 to-transparent" />
+          </div>
           {/* Canvas Header (mobile only — desktop header lives above) */}
-          <div className="mb-6 flex w-full items-center justify-between gap-2 border-b border-border/60 pb-3.5 lg:hidden">
+          <div className="mb-4 flex w-full items-center justify-between gap-2 border-b border-border/60 pb-3 lg:hidden">
             <div className="flex items-center gap-2.5">
               {/* Mobile Sidebar Trigger */}
               <TooltipProvider>
@@ -295,7 +310,13 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
                         aria-expanded={mobileDrawerOpen}
                         onClick={(e) => {
                           e.stopPropagation();
-                          setMobileDrawerOpen((prev) => !prev);
+                          if (mobileDrawerOpen) {
+                            setMobileDrawerOpen(false);
+                          } else {
+                            // The header trigger always opens the element palette.
+                            setSelectedElementId(undefined);
+                            setMobileDrawerOpen(true);
+                          }
                         }}
                         className={cn(
                           "lg:hidden inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-primary bg-primary text-primary-foreground shadow-sm transition-all duration-150 hover:bg-primary/90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
@@ -306,12 +327,11 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
                   >
                     <PanelLeft className="size-4" />
                   </TooltipTrigger>
-                  <TooltipContent>
-                    {selectedElement ? "Field properties" : "Element palette"}
-                  </TooltipContent>
+                  <TooltipContent>Element palette</TooltipContent>
                 </Tooltip>
               </TooltipProvider>
 
+              <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
               <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground">
                 Form Canvas
               </span>
@@ -406,8 +426,8 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
                 );
               })
             ) : !activeElement ? (
-              <div className="flex min-h-64 flex-col items-center justify-center rounded-xl border border-dashed border-border/80 bg-muted/20 p-8 text-center">
-                <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
+              <div className="flex min-h-64 flex-col items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/20 p-8 text-center">
+                <div className="flex size-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Layers className="size-6" />
                 </div>
                 <h3 className="mt-3 text-sm font-semibold text-foreground">
@@ -487,7 +507,7 @@ function DesignerFieldDropTarget({
       aria-label={`${elementType} field — click to edit properties`}
       aria-describedby="designer-drag-instructions"
       className={cn(
-        "group relative w-full cursor-pointer rounded-xl transition-all select-none",
+        "group relative w-full cursor-pointer rounded-lg transition-all select-none",
         isDropTarget
           ? "ring-2 ring-primary ring-offset-2 ring-offset-card"
           : isSelected

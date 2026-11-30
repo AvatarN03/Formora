@@ -16,7 +16,7 @@ export async function FormCollection({ userId }: FormCollectionProps) {
 
 export function FormCollectionSkeleton() {
   return (
-    <div className="overflow-hidden rounded-2xl border border-border/60 bg-card/60 shadow-xs">
+    <div className="overflow-hidden rounded-xl border border-border/60 bg-card/60 shadow-xs">
       <div className="flex flex-col gap-3 border-b border-border/60 bg-muted/20 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <Skeleton className="h-9 w-64 rounded-lg" />
         <Skeleton className="h-9 w-full rounded-lg sm:w-72" />

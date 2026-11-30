@@ -25,7 +25,7 @@ export default function DesignerDropZone({
     <div
       ref={ref}
       className={cn(
-        "flex w-full shrink-0 items-center justify-center rounded-xl transition-all",
+        "flex w-full shrink-0 items-center justify-center rounded-lg transition-all",
         isDropTarget
           ? "min-h-20 border-2 border-dashed border-primary bg-primary/5 px-3 shadow-xs"
           : isDragging && isBottom

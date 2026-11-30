@@ -210,7 +210,7 @@ const FormBuilder = ({ form }: { form: Form }) => {
         <main className="flex min-h-screen flex-col bg-background text-foreground">
           {/* Tier 1: Minimal Top Chrome */}
           <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-md">
-            <div className="mx-auto flex w-full max-w-[96rem] items-center justify-between gap-4 px-5 py-2.5 sm:px-6 lg:px-10">
+            <div className="mx-auto flex w-full max-w-[96rem] items-center justify-between gap-3 px-5 py-2.5 sm:gap-4 sm:px-6 lg:px-10">
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger
@@ -218,7 +218,7 @@ const FormBuilder = ({ form }: { form: Form }) => {
                       <button
                         type="button"
                         onClick={() => checkAndNavigate("/console")}
-                        className="flex items-center gap-2.5 rounded-lg px-1.5 py-1 text-foreground transition-colors hover:bg-muted"
+                        className="flex items-center gap-2.5 rounded-lg px-0 py-1 text-foreground transition-colors hover:bg-muted sm:px-1.5"
                         aria-label="Back to console"
                       />
                     }
@@ -234,36 +234,37 @@ const FormBuilder = ({ form }: { form: Form }) => {
                 </Tooltip>
               </TooltipProvider>
 
-              <div className="flex items-center gap-2.5">
-                {isPublished && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void handleUnpublish()}
-                    disabled={isUnpublishing}
-                    className="h-8 gap-1.5 rounded-lg border-border/70 bg-card/60 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                  >
-                    <EyeOff className="size-3.5" />
-                    <span>{isUnpublishing ? "Pausing..." : "Unpublish"}</span>
-                  </Button>
-                )}
+              <div className="flex shrink-0 items-center gap-2">
+                <ButtonGroup className="shrink-0 [--radius-4xl:var(--radius)]">
+                  {isPublished && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleUnpublish()}
+                      disabled={isUnpublishing}
+                      className="h-8 gap-1.5 rounded-l-lg border-border/70 bg-card/60 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      <EyeOff className="size-3.5" />
+                      <span>{isUnpublishing ? "Pausing..." : "Unpublish"}</span>
+                    </Button>
+                  )}
 
-                {(!isPublished || hasUnpublishedChanges) && (
-                  <PublishFormBtn
-                    formId={String(form.id)}
-                    elements={elements}
-                    isRepublish={isPublished}
-                    onPublished={(publicURL) => {
-                      setSavedContent(currentContent);
-                      setPublishedContent(currentContent);
-                      setIsPublished(true);
-                      setPublishedUrl(publicURL);
-                    }}
-                  />
-                )}
+                  {(!isPublished || hasUnpublishedChanges) && (
+                    <PublishFormBtn
+                      formId={String(form.id)}
+                      elements={elements}
+                      isRepublish={isPublished}
+                      onPublished={(publicURL) => {
+                        setSavedContent(currentContent);
+                        setPublishedContent(currentContent);
+                        setIsPublished(true);
+                        setPublishedUrl(publicURL);
+                      }}
+                    />
+                  )}
+                </ButtonGroup>
 
-                <div className="h-4 w-px bg-border/60" />
                 <ThemeToggle />
               </div>
             </div>
@@ -271,7 +272,7 @@ const FormBuilder = ({ form }: { form: Form }) => {
 
           {/* Tier 2: Swiss Modern Form Header & Controls */}
           <section className="border-b border-border/60 bg-background">
-            <div className="mx-auto flex w-full max-w-[96rem] flex-col gap-5 px-5 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:px-10 lg:py-6">
+            <div className="mx-auto flex w-full max-w-384 flex-col gap-5 px-5 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:px-10 lg:py-6">
               {/* Left: Double-click editable Title & Description */}
               <div className="min-w-0 flex-1 max-w-3xl">
                 <InlineEditableText
@@ -334,7 +335,7 @@ const FormBuilder = ({ form }: { form: Form }) => {
             </div>
           </section>
 
-          <div className="builder-workspace relative flex w-full flex-1 flex-col p-4 sm:p-6 lg:p-8">
+          <div className="builder-workspace relative flex w-full flex-1 flex-col p-3 sm:p-6 lg:p-8">
             {isPreviewing ? (
               <FormPreview
                 form={{ name: formName, description: formDescription }}

@@ -62,7 +62,7 @@ const DesignerSidebar = ({
   }, [categories, searchQuery]);
 
   const panelClassName = cn(
-    "fixed inset-y-0 left-0 z-50 flex w-80 max-w-[86vw] flex-col gap-5 overflow-y-auto border-r border-border/70 bg-card p-5 shadow-2xl transition-transform duration-200 ease-out",
+    "fixed inset-y-0 left-0 z-50 flex w-[92vw] max-w-sm flex-col gap-5 overflow-y-auto border-r border-border/70 bg-card p-4 shadow-2xl transition-transform duration-200 ease-out sm:p-5",
     mobileOpen
       ? "translate-x-0 pointer-events-auto"
       : "-translate-x-full pointer-events-none",
@@ -148,7 +148,7 @@ const DesignerSidebar = ({
 
         <div className="relative">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute left-0 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
           />
           <Input
@@ -157,14 +157,14 @@ const DesignerSidebar = ({
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder="Search fields & layout..."
             aria-label="Search form elements"
-            className="h-9 rounded-xl border-border/70 bg-background/80 pl-8 pr-8 text-xs shadow-2xs focus-visible:border-primary focus-visible:ring-primary/20"
+            className="h-9 rounded-none border-0 border-b border-border/70 bg-transparent px-0 pl-6 pr-8 text-sm shadow-none transition-colors placeholder:text-muted-foreground/70 focus-visible:border-primary focus-visible:ring-0 focus-visible:ring-offset-0"
           />
           {searchQuery ? (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
               aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="absolute right-0 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
               <X className="size-3.5" />
             </button>
@@ -177,14 +177,15 @@ const DesignerSidebar = ({
           {filteredCategories.map((category) => (
             <section key={category.id} className="space-y-2">
               <div className="flex items-center justify-between">
-                <h4 className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <h4 className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                  <span className="size-1 rounded-full bg-primary/80" aria-hidden="true" />
                   {category.label}
                 </h4>
-                <span className="font-mono text-[10px] text-muted-foreground/70">
+                <span className="rounded-full bg-primary/10 px-1.5 py-0.5 font-mono text-[9px] font-semibold leading-none text-primary">
                   {category.elements.length}
                 </span>
               </div>
-              <div className="grid grid-cols-1 gap-2">
+              <div className="grid grid-cols-2 gap-1.5 sm:gap-2">
                 {category.elements.map((formElement) => (
                   <DesignerSidebarElement
                     key={formElement.type}

@@ -110,7 +110,7 @@ export function RequiredProperty({
   const required = Boolean(element.extraAttributes?.required);
 
   return (
-    <div className="flex items-center justify-between rounded-xl border border-border/70 bg-muted/20 p-3">
+    <div className="flex items-center justify-between rounded-lg border border-border/70 bg-muted/20 p-3">
       <div className="space-y-0.5">
         <span className="text-xs font-semibold text-foreground">Required field</span>
         <p className="text-[11px] text-muted-foreground">User cannot submit form without filling this</p>

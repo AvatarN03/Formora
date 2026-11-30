@@ -47,7 +47,7 @@ export const ParagraphFormElement: FormElement = {
   }),
   designerBtn: { icon: Pilcrow, label: "Paragraph" },
   designerComponent: ({ element }) => (
-    <div className="w-full rounded-xl border border-border/70 bg-card/90 p-4 text-sm leading-relaxed text-muted-foreground shadow-2xs">
+    <div className="w-full rounded-lg border border-border/70 bg-card/90 p-4 text-sm leading-relaxed text-muted-foreground shadow-2xs">
       {String(
         element.extraAttributes?.text ?? "Add supporting text to your form.",
       )}
@@ -84,14 +84,14 @@ export const LabelFormElement: FormElement = {
     const required = Boolean(element.extraAttributes?.required);
 
     return (
-      <div className="w-full rounded-xl border border-border/70 bg-card/90 p-4 shadow-2xs">
+      <div className="w-full rounded-lg border border-border/70 bg-card/90 p-4 shadow-2xs">
         <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
           <Tag className="size-4 text-primary" />
           <span>{text}</span>
           {required ? <span className="text-primary">*</span> : null}
         </div>
         {helperText ? (
-          <p className="mt-1 text-xs text-muted-foreground">{helperText}</p>
+          <p className="mt-1 hidden text-xs text-muted-foreground sm:block">{helperText}</p>
         ) : null}
       </div>
     );
@@ -125,7 +125,7 @@ export const SeparatorFormElement: FormElement = {
   }),
   designerBtn: { icon: Minus, label: "Separator" },
   designerComponent: ({ element }) => (
-    <div className="w-full rounded-xl border border-border/70 bg-card/90 p-4 shadow-2xs">
+    <div className="w-full rounded-lg border border-border/70 bg-card/90 p-4 shadow-2xs">
       <hr className="border-border/70" />
       {element.extraAttributes?.label ? (
         <p className="mt-2 text-center text-xs text-muted-foreground">
@@ -158,7 +158,7 @@ export const SpacerFormElement: FormElement = {
   designerComponent: ({ element }) => (
     <div
       style={{ height: `${Number(element.extraAttributes?.height ?? 64)}px` }}
-      className="flex w-full items-center justify-center rounded-xl border border-dashed border-border/70 bg-card/50 text-xs text-muted-foreground shadow-2xs"
+      className="flex w-full items-center justify-center rounded-lg border border-dashed border-border/70 bg-card/50 text-xs text-muted-foreground shadow-2xs"
     >
       Spacer ({Number(element.extraAttributes?.height ?? 64)}px)
     </div>
@@ -194,7 +194,7 @@ export const DatePickerFormElement: FormElement = {
     const required = Boolean(element.extraAttributes?.required);
 
     return (
-      <div className="w-full rounded-xl border border-border/70 bg-card/90 p-4 shadow-2xs">
+      <div className="w-full rounded-lg border border-border/70 bg-card/90 p-4 shadow-2xs">
         <div className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground">
           <CalendarDays className="size-4 text-primary" />
           <span>{label}</span>
@@ -206,7 +206,7 @@ export const DatePickerFormElement: FormElement = {
           className="cursor-pointer rounded-lg border-border/70 bg-background/50 text-foreground"
         />
         {helperText ? (
-          <p className="mt-2 text-xs text-muted-foreground">{helperText}</p>
+          <p className="mt-2 hidden text-xs text-muted-foreground sm:block">{helperText}</p>
         ) : null}
       </div>
     );
@@ -265,7 +265,7 @@ export const SelectFormElement: FormElement = {
     const options = readOptions(element);
 
     return (
-      <div className="w-full rounded-xl border border-border/70 bg-card/90 p-4 shadow-2xs">
+      <div className="w-full rounded-lg border border-border/70 bg-card/90 p-4 shadow-2xs">
         <div className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground">
           <List className="size-4 text-primary" />
           <span>{label}</span>
@@ -276,7 +276,7 @@ export const SelectFormElement: FormElement = {
         <div className="relative">
           <Select defaultValue="">
             <SelectTrigger className="h-10 w-full rounded-lg border-border/70 bg-background/60 text-foreground">
-              <SelectValue placeholder={`Choose an option (${options.length} available)...`} />
+              <SelectValue placeholder={`Choose an option (${options.length})`} />
             </SelectTrigger>
             <SelectContent>
             {options.map((option, idx) => (
@@ -288,8 +288,8 @@ export const SelectFormElement: FormElement = {
           </Select>
         </div>
 
-        {/* Options Preview Pills / Badges */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+        {/* Options Preview Pills / Badges (desktop only — keeps mobile cards lightweight) */}
+        <div className="mt-2.5 hidden flex-wrap items-center gap-1.5 sm:flex">
           <span className="text-[11px] font-medium text-muted-foreground">
             Options preview:
           </span>
@@ -304,7 +304,7 @@ export const SelectFormElement: FormElement = {
         </div>
 
         {helperText ? (
-          <p className="mt-2 text-xs text-muted-foreground">{helperText}</p>
+          <p className="mt-2 hidden text-xs text-muted-foreground sm:block">{helperText}</p>
         ) : null}
       </div>
     );
@@ -352,7 +352,7 @@ export const NumberFieldFormElement: FormElement = {
     const required = Boolean(element.extraAttributes?.required);
 
     return (
-      <div className="w-full rounded-xl border border-border/70 bg-card/90 p-4 shadow-2xs">
+      <div className="w-full rounded-lg border border-border/70 bg-card/90 p-4 shadow-2xs">
         <div className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground">
           <Hash className="size-4 text-primary" />
           <span>{label}</span>
@@ -364,7 +364,7 @@ export const NumberFieldFormElement: FormElement = {
           className="cursor-text rounded-lg border-border/70 bg-background/50 text-foreground"
         />
         {helperText ? (
-          <p className="mt-2 text-xs text-muted-foreground">{helperText}</p>
+          <p className="mt-2 hidden text-xs text-muted-foreground sm:block">{helperText}</p>
         ) : null}
       </div>
     );
@@ -431,7 +431,7 @@ export const CheckboxFormElement: FormElement = {
     const options = hasOptions ? (rawOptions as string[]) : [];
 
     return (
-      <div className="w-full rounded-xl border border-border/70 bg-card/90 p-4 shadow-2xs">
+      <div className="w-full rounded-lg border border-border/70 bg-card/90 p-4 shadow-2xs">
         <div className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground">
           <CheckSquare className="size-4 text-primary" />
           <span>{label}</span>
@@ -449,8 +449,8 @@ export const CheckboxFormElement: FormElement = {
                 <span>{option}</span>
               </label>
             ))}
-            {/* Options Preview Badges */}
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 pt-1">
+            {/* Options Preview Badges (desktop only) */}
+            <div className="mt-2 hidden flex-wrap items-center gap-1.5 pt-1 sm:flex">
               <span className="text-[11px] font-medium text-muted-foreground">
                 Options preview:
               </span>
@@ -472,7 +472,7 @@ export const CheckboxFormElement: FormElement = {
         )}
 
         {helperText ? (
-          <p className="mt-2 text-xs text-muted-foreground">{helperText}</p>
+          <p className="mt-2 hidden text-xs text-muted-foreground sm:block">{helperText}</p>
         ) : null}
       </div>
     );
@@ -520,7 +520,7 @@ export const RadioFormElement: FormElement = {
     const options = readOptions(element);
 
     return (
-      <div className="w-full rounded-xl border border-border/70 bg-card/90 p-4 shadow-2xs">
+      <div className="w-full rounded-lg border border-border/70 bg-card/90 p-4 shadow-2xs">
         <div className="mb-2 flex items-center gap-2 text-sm font-medium text-foreground">
           <CircleDot className="size-4 text-primary" />
           <span>{label}</span>
@@ -538,8 +538,8 @@ export const RadioFormElement: FormElement = {
           ))}
         </RadioGroup>
 
-        {/* Options Preview Badges */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5 pl-6">
+        {/* Options Preview Badges (desktop only) */}
+        <div className="mt-2.5 hidden flex-wrap items-center gap-1.5 pl-6 sm:flex">
           <span className="text-[11px] font-medium text-muted-foreground">
             Options preview:
           </span>
@@ -554,7 +554,7 @@ export const RadioFormElement: FormElement = {
         </div>
 
         {helperText ? (
-          <p className="mt-2 text-xs text-muted-foreground">{helperText}</p>
+          <p className="mt-2 hidden text-xs text-muted-foreground sm:block">{helperText}</p>
         ) : null}
       </div>
     );

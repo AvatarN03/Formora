@@ -21,11 +21,15 @@ export function MarketingHeader() {
     <header className="sticky top-0 z-40 border-b border-foreground/25 bg-background/88 backdrop-blur-[14px]">
       <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-5 py-3.5 sm:px-6 lg:px-10">
         <div className="flex items-center gap-8">
-          <Link href="/" className="flex items-center gap-3 text-lg font-semibold sm:text-xl">
+          <Link
+            href="/"
+            aria-label="Formora"
+            className="flex items-center gap-3 text-lg font-semibold sm:text-xl"
+          >
             <span className="relative flex size-8 items-center justify-center">
               <ThemeLogo />
             </span>
-            <span className="font-mono text-base font-semibold uppercase tracking-[0.04em] leading-none text-foreground sm:text-lg">
+            <span className="hidden font-mono text-base font-semibold uppercase tracking-[0.04em] leading-none text-foreground sm:inline sm:text-lg">
               FORMORA
             </span>
           </Link>

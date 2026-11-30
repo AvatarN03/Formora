@@ -10,7 +10,7 @@ export function HeroSection() {
       <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
         <div className="landing-hero-item min-w-0 lg:col-span-6">
 
-          <h1 className="text-4xl sm:text-6xl lg:text-8xl font-bold tracking-[-0.04em] leading-[0.98] text-foreground uppercase">
+          <h1 className="text-6xl lg:text-8xl font-bold tracking-[-0.04em] leading-[0.98] text-foreground uppercase">
             Build forms people <br />
             <span className="text-muted-foreground">actually finish.</span>
           </h1>
@@ -19,8 +19,6 @@ export function HeroSection() {
             A focused workspace for building clear, thoughtful forms.
             Arrange questions on an open canvas, preview every detail, and share a link without friction.
           </p>
-
-
 
         </div>
 

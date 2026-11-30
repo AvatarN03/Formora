@@ -37,7 +37,7 @@ export default function DesignerSidebarElement({
       aria-label={`Add ${label} to canvas`}
       title={`Add ${label}`}
       className={cn(
-        "group relative flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-border/60 bg-background/70 p-2 transition-all",
+        "group relative flex w-full min-w-0 cursor-pointer flex-col gap-2 rounded-lg border border-border/60 bg-background/70 p-2.5 transition-all",
         "hover:border-primary/50 hover:bg-primary/[0.04] hover:shadow-xs",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
         "active:scale-[0.98]",
@@ -51,19 +51,14 @@ export default function DesignerSidebarElement({
         }
       }}
     >
-      {/* Icon badge */}
-      <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-        <Icon className="size-4" />
-      </div>
+      <div className="flex w-full items-center justify-between gap-1">
+        {/* Icon badge — swaps to a plus on hover as the add affordance */}
+        <div className="relative flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+          <Icon className="size-3.5 transition-opacity group-hover:opacity-0" />
+          <Plus className="absolute size-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+        </div>
 
-      {/* Label */}
-      <div className="min-w-0 flex-1 truncate text-xs font-semibold text-foreground transition-colors group-hover:text-primary">
-        {label}
-      </div>
-
-      {/* Actions: Add hint + visible Drag handle */}
-      <div className="flex shrink-0 items-center gap-0.5">
-        <Plus className="size-3.5 text-muted-foreground/60 transition-colors group-hover:text-primary" />
+        {/* Drag handle */}
         <div
           ref={gripRef}
           role="button"
@@ -71,14 +66,19 @@ export default function DesignerSidebarElement({
           aria-label={`Drag handle for ${label}`}
           title="Drag to place precisely on canvas"
           className={cn(
-            "cursor-grab touch-none rounded-md p-0.5 text-muted-foreground/50 transition-colors",
+            "cursor-grab touch-none rounded p-1 text-muted-foreground/40 transition-colors",
             "hover:bg-primary/10 hover:text-primary active:cursor-grabbing",
           )}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
-          <GripVertical className="size-3.5" />
+          <GripVertical className="size-3" />
         </div>
+      </div>
+
+      {/* Label */}
+      <div className="min-w-0 whitespace-normal break-words text-[11px] font-semibold leading-tight text-foreground transition-colors group-hover:text-primary">
+        {label}
       </div>
     </div>
   );
