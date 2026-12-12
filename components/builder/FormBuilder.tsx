@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { EyeOff } from "lucide-react";
+import { EyeOff, Globe, MoreVertical } from "lucide-react";
 import { DragDropProvider } from "@dnd-kit/react";
 
 import {
@@ -15,7 +15,10 @@ import Designer from "@/components/builder/Designer";
 import DragOverlayWrapper from "@/components/builder/DragOverlayWrapper";
 import { InlineEditableText } from "@/components/builder/InlineEditableText";
 import PreviewDialogBtn from "@/components/builder/PreviewDialogBtn";
-import PublishFormBtn, { PublishedFormDialog } from "@/components/builder/PublishFormBtn";
+import PublishFormBtn, {
+  PublishConfirmDialog,
+  PublishedFormDialog,
+} from "@/components/builder/PublishFormBtn";
 import SaveFormBtn from "@/components/builder/SaveFormBtn";
 import ResponsePolicyControl from "@/components/builder/ResponsePolicyControl";
 import RateLimitControl from "@/components/builder/RateLimitControl";
@@ -30,6 +33,12 @@ import {
 } from "@/components/builder/UnsavedChangesGuard";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toast";
 import {
   Tooltip,
@@ -45,32 +54,38 @@ import { FORM_DESCRIPTION_MAX_LENGTH } from "@/schemas/form";
 import type { Form } from "@prisma/client";
 
 function readFormElements(content: string): FormElementInstance[] {
-  const parsed: unknown = JSON.parse(content);
+  try {
+    const parsed: unknown = JSON.parse(content);
 
-  if (!Array.isArray(parsed)) {
-    throw new Error("Saved form content must be an array");
-  }
-
-  return parsed.filter((element): element is FormElementInstance => {
-    if (!element || typeof element !== "object") {
-      return false;
+    if (!Array.isArray(parsed)) {
+      return [];
     }
 
-    const candidate = element as Record<string, unknown>;
-    return (
-      typeof candidate.id === "string" &&
-      typeof candidate.type === "string" &&
-      candidate.type in FormElements
-    );
-  });
+    return parsed.filter((element): element is FormElementInstance => {
+      if (!element || typeof element !== "object") {
+        return false;
+      }
+
+      const candidate = element as Record<string, unknown>;
+      return (
+        typeof candidate.id === "string" &&
+        typeof candidate.type === "string" &&
+        candidate.type in FormElements
+      );
+    });
+  } catch {
+    return [];
+  }
 }
 
 const FormBuilder = ({ form }: { form: Form }) => {
   const [formName, setFormName] = useState(form.name);
   const [formDescription, setFormDescription] = useState(form.description);
   const [isUnpublishing, setIsUnpublishing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isPublished, setIsPublished] = useState(form.published);
+  const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
 
   // Track "saved snapshot" to detect unsaved changes
@@ -86,17 +101,23 @@ const FormBuilder = ({ form }: { form: Form }) => {
   const hasUnsavedChanges = currentContent !== savedContent;
   const hasUnpublishedChanges = isPublished && currentContent !== publishedContent;
 
-  /* ── Save helper (also used by unsaved-changes guard) ── */
+  /* ── Save helper (shared by Save button, Ctrl/Cmd+S, and unsaved-changes guard) ── */
   const handleSave = useCallback(async () => {
-    await saveFormContent(String(form.id), currentContent);
-    setSavedContent(currentContent);
-  }, [form.id, currentContent]);
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      await saveFormContent(String(form.id), currentContent);
+      setSavedContent(currentContent);
+    } finally {
+      setIsSaving(false);
+    }
+  }, [form.id, currentContent, isSaving]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
-        if (!hasUnsavedChanges) return;
+        if (!hasUnsavedChanges || isSaving) return;
         void handleSave()
           .then(() => {
             toast.add({
@@ -117,7 +138,7 @@ const FormBuilder = ({ form }: { form: Form }) => {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [hasUnsavedChanges, handleSave]);
+  }, [hasUnsavedChanges, isSaving, handleSave]);
 
   /* ── Unsaved changes guard ── */
   const {
@@ -201,6 +222,20 @@ const FormBuilder = ({ form }: { form: Form }) => {
         onCancel={handleCancel}
       />
 
+      <PublishConfirmDialog
+        open={publishDialogOpen}
+        onOpenChange={setPublishDialogOpen}
+        formId={String(form.id)}
+        elements={elements}
+        isRepublish={isPublished}
+        onPublished={(publicURL) => {
+          setSavedContent(currentContent);
+          setPublishedContent(currentContent);
+          setIsPublished(true);
+          setPublishedUrl(publicURL);
+        }}
+      />
+
       <PublishedFormDialog
         publicUrl={publishedUrl}
         onClose={() => setPublishedUrl(null)}
@@ -210,7 +245,7 @@ const FormBuilder = ({ form }: { form: Form }) => {
         <main className="flex min-h-screen flex-col bg-background text-foreground">
           {/* Tier 1: Minimal Top Chrome */}
           <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-md">
-            <div className="mx-auto flex w-full max-w-[96rem] items-center justify-between gap-3 px-5 py-2.5 sm:gap-4 sm:px-6 lg:px-10">
+            <div className="mx-auto flex w-full max-w-[96rem] items-center justify-between gap-3 px-4 py-2.5 sm:gap-4 sm:px-6 lg:px-10">
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger
@@ -235,7 +270,8 @@ const FormBuilder = ({ form }: { form: Form }) => {
               </TooltipProvider>
 
               <div className="flex shrink-0 items-center gap-2">
-                <ButtonGroup className="shrink-0 [--radius-4xl:var(--radius)]">
+                {/* Desktop: inline Publish / Republish / Unpublish controls */}
+                <ButtonGroup className="hidden shrink-0 [--radius-4xl:var(--radius)] sm:inline-flex">
                   {isPublished && (
                     <Button
                       type="button"
@@ -243,7 +279,7 @@ const FormBuilder = ({ form }: { form: Form }) => {
                       size="sm"
                       onClick={() => void handleUnpublish()}
                       disabled={isUnpublishing}
-                      className="h-8 gap-1.5 rounded-l-lg border-border/70 bg-card/60 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                      className="h-8 gap-1.5 rounded-lg border-border/70 bg-card/60 px-3 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
                     >
                       <EyeOff className="size-3.5" />
                       <span>{isUnpublishing ? "Pausing..." : "Unpublish"}</span>
@@ -252,18 +288,51 @@ const FormBuilder = ({ form }: { form: Form }) => {
 
                   {(!isPublished || hasUnpublishedChanges) && (
                     <PublishFormBtn
-                      formId={String(form.id)}
                       elements={elements}
                       isRepublish={isPublished}
-                      onPublished={(publicURL) => {
-                        setSavedContent(currentContent);
-                        setPublishedContent(currentContent);
-                        setIsPublished(true);
-                        setPublishedUrl(publicURL);
-                      }}
+                      onClick={() => setPublishDialogOpen(true)}
                     />
                   )}
                 </ButtonGroup>
+
+                {/* Mobile: compact dropdown menu for Publish / Republish / Unpublish */}
+                <div className="sm:hidden">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon-sm"
+                          aria-label="Publish actions"
+                          className="size-8 rounded-lg border-border/70 bg-card/80 text-foreground shadow-2xs hover:bg-muted"
+                        />
+                      }
+                    >
+                      <MoreVertical className="size-4" />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-44">
+                      {(!isPublished || hasUnpublishedChanges) && (
+                        <DropdownMenuItem
+                          disabled={elements.length === 0}
+                          onClick={() => setPublishDialogOpen(true)}
+                        >
+                          <Globe className="text-primary" />
+                          <span>{isPublished ? "Republish" : "Publish"}</span>
+                        </DropdownMenuItem>
+                      )}
+                      {isPublished && (
+                        <DropdownMenuItem
+                          disabled={isUnpublishing}
+                          onClick={() => void handleUnpublish()}
+                        >
+                          <EyeOff className="text-muted-foreground" />
+                          <span>{isUnpublishing ? "Pausing..." : "Unpublish"}</span>
+                        </DropdownMenuItem>
+                      )}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
 
                 <ThemeToggle />
               </div>
@@ -272,7 +341,7 @@ const FormBuilder = ({ form }: { form: Form }) => {
 
           {/* Tier 2: Swiss Modern Form Header & Controls */}
           <section className="border-b border-border/60 bg-background">
-            <div className="mx-auto flex w-full max-w-384 flex-col gap-5 px-5 py-5 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:px-10 lg:py-6">
+            <div className="mx-auto flex w-full max-w-384 flex-col gap-4 px-4 py-4 sm:gap-5 sm:px-6 sm:py-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8 lg:px-10 lg:py-6">
               {/* Left: Double-click editable Title & Description */}
               <div className="min-w-0 flex-1 max-w-3xl">
                 <InlineEditableText
@@ -306,22 +375,19 @@ const FormBuilder = ({ form }: { form: Form }) => {
 
               {/* Right: Preview & Save ButtonGroup on top, Access & Rate Limit ButtonGroup below */}
               <div className="flex w-full shrink-0 flex-col items-start gap-2.5 lg:w-auto lg:items-end">
-                <ButtonGroup>
+                <ButtonGroup className="[--radius-4xl:var(--radius)]">
                   <PreviewDialogBtn
                     isPreviewing={isPreviewing}
                     onClick={() => setIsPreviewing((current) => !current)}
                   />
                   <SaveFormBtn
-                    formId={String(form.id)}
-                    elements={elements}
                     hasUnsavedChanges={hasUnsavedChanges}
-                    onSaved={() => {
-                      setSavedContent(currentContent);
-                    }}
+                    isSaving={isSaving}
+                    onSave={handleSave}
                   />
                 </ButtonGroup>
 
-                <ButtonGroup className="w-full sm:w-auto">
+                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:gap-0">
                   <ResponsePolicyControl
                     formId={String(form.id)}
                     initialPolicy={form.responsePolicy ?? "ONE_PER_BROWSER"}
@@ -330,12 +396,12 @@ const FormBuilder = ({ form }: { form: Form }) => {
                     formId={String(form.id)}
                     initialRateLimit={form.rateLimitPerHour}
                   />
-                </ButtonGroup>
+                </div>
               </div>
             </div>
           </section>
 
-          <div className="builder-workspace relative flex w-full flex-1 flex-col p-3 sm:p-6 lg:p-8">
+          <div className="builder-workspace relative flex w-full flex-1 flex-col p-2.5 sm:p-5 lg:px-8 lg:py-5">
             {isPreviewing ? (
               <FormPreview
                 form={{ name: formName, description: formDescription }}

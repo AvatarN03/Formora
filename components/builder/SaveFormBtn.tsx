@@ -1,32 +1,23 @@
 "use client";
 
-import { useState } from "react";
 import { Check, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { saveFormContent } from "@/actions/form";
-import type { FormElementInstance } from "@/components/builder/FormElements";
 import { toast } from "@/components/ui/toast";
 import { cn } from "cn";
 
 export default function SaveFormBtn({
-  formId,
-  elements,
   hasUnsavedChanges = true,
-  onSaved,
+  isSaving = false,
+  onSave,
 }: {
-  formId: string;
-  elements: FormElementInstance[];
   hasUnsavedChanges?: boolean;
-  onSaved?: () => void;
+  isSaving?: boolean;
+  onSave: () => Promise<void>;
 }) {
-  const [isSaving, setIsSaving] = useState(false);
-
   const save = async () => {
     if (!hasUnsavedChanges || isSaving) return;
-    setIsSaving(true);
     try {
-      await saveFormContent(formId, JSON.stringify(elements));
-      onSaved?.();
+      await onSave();
       toast.add({
         title: "Form saved",
         description: "Your form structure is up to date.",
@@ -38,8 +29,6 @@ export default function SaveFormBtn({
         description: "Please try again.",
         type: "error",
       });
-    } finally {
-      setIsSaving(false);
     }
   };
 
@@ -49,12 +38,12 @@ export default function SaveFormBtn({
       variant="default"
       size="sm"
       className={cn(
-        "h-8 gap-1.5 rounded-r-lg! px-3 text-xs font-semibold shadow-2xs transition-colors",
+        "h-8 gap-1.5 rounded-lg px-3 text-xs font-semibold shadow-2xs transition-colors",
         hasUnsavedChanges
           ? "bg-primary text-primary-foreground hover:bg-primary/90"
           : "bg-primary/80 text-primary-foreground hover:bg-primary/85 disabled:opacity-75",
       )}
-      onClick={save}
+      onClick={() => void save()}
       disabled={isSaving || !hasUnsavedChanges}
       title={hasUnsavedChanges ? "Save changes (Ctrl/Cmd + S)" : "All changes saved"}
     >

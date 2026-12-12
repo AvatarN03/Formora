@@ -62,7 +62,7 @@ export default function RateLimitControl({
   return (
     <TooltipProvider>
       <Tooltip>
-        <TooltipTrigger render={<div className="flex min-w-0 flex-1 sm:flex-initial" />}>
+        <TooltipTrigger render={<div className="flex w-full min-w-0 sm:w-auto" />}>
           <Select
             value={String(rateLimit)}
             onValueChange={(value) => value && void updateLimit(value)}
@@ -70,12 +70,12 @@ export default function RateLimitControl({
           >
             <SelectTrigger
               size="sm"
-              className="h-8 w-full justify-between rounded-l-none rounded-r-lg border-l-0 border-border/70 bg-card/80 px-2.5 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted/60 sm:w-[192px] sm:px-3"
+              className="h-8 w-full justify-between rounded-lg border border-border/70 bg-card/80 px-3 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted/60 sm:w-[204px] sm:rounded-l-none sm:border-l-0"
               aria-label="Network response limit"
             >
               <span className="flex min-w-0 items-center gap-1.5">
                 <Gauge className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <SelectValue className="truncate">
+                <SelectValue>
                   {rateLimit === 0 ? "Network limit off" : `${rateLimit} per network / hour`}
                 </SelectValue>
               </span>

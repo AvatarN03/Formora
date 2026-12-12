@@ -37,7 +37,8 @@ export const TextAreaFormElement: FormElement = {
       </div>
       <Textarea
         readOnly
-        rows={Math.min(8, Math.max(2, Number(element.extraAttributes?.rows ?? 4)))}
+        tabIndex={-1}
+        rows={Math.min(12, Math.max(2, Number(element.extraAttributes?.rows) || 4))}
         placeholder={String(
           element.extraAttributes?.placeholder ?? "Write your detailed response...",
         )}

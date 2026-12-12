@@ -19,25 +19,31 @@ import type { FormElementInstance } from "@/components/builder/FormElements";
 import { toast } from "@/components/ui/toast";
 import { useCopyPublicLink } from "@/hooks/use-copy-public-link";
 
-export default function PublishFormBtn({
+export function PublishConfirmDialog({
+  open,
+  onOpenChange,
   formId,
   elements,
   isRepublish = false,
   onPublished,
 }: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   formId: string;
   elements: FormElementInstance[];
   isRepublish?: boolean;
   onPublished?: (publicURL: string) => void;
 }) {
   const [isPublishing, setIsPublishing] = useState(false);
-  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const hasElements = elements.length > 0;
 
   const publish = async () => {
+    if (isPublishing || !hasElements) return;
     setIsPublishing(true);
     try {
       const shareURL = await publishForm(formId, JSON.stringify(elements));
       const publicURL = `${window.location.origin}/f/${shareURL}`;
+      onOpenChange(false);
       onPublished?.(publicURL);
       toast.add({
         title: "Form published",
@@ -45,6 +51,7 @@ export default function PublishFormBtn({
         type: "success",
       });
     } catch (error) {
+      onOpenChange(false);
       toast.add({
         title: "Unable to publish form",
         description:
@@ -57,18 +64,7 @@ export default function PublishFormBtn({
   };
 
   return (
-    <AlertDialog open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
-      <Button
-        type="button"
-        size="sm"
-        className="h-8 gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-2xs hover:bg-primary/90 disabled:opacity-60"
-        onClick={() => setIsConfirmOpen(true)}
-        disabled={isPublishing}
-      >
-        <Globe className="size-3.5" />
-        <span>{isRepublish ? "Republish" : "Publish"}</span>
-      </Button>
-
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{isRepublish ? "Republish this form?" : "Publish this form?"}</AlertDialogTitle>
@@ -93,6 +89,38 @@ export default function PublishFormBtn({
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+export default function PublishFormBtn({
+  elements,
+  isRepublish = false,
+  onClick,
+}: {
+  elements: FormElementInstance[];
+  isRepublish?: boolean;
+  onClick: () => void;
+}) {
+  const hasElements = elements.length > 0;
+
+  return (
+    <Button
+      type="button"
+      size="sm"
+      className="h-8 gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-2xs hover:bg-primary/90 disabled:opacity-60"
+      onClick={onClick}
+      disabled={!hasElements}
+      title={
+        !hasElements
+          ? "Add at least one element before publishing"
+          : isRepublish
+            ? "Republish form"
+            : "Publish form"
+      }
+    >
+      <Globe className="size-3.5" />
+      <span>{isRepublish ? "Republish" : "Publish"}</span>
+    </Button>
   );
 }
 

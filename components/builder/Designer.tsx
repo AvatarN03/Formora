@@ -20,7 +20,7 @@ import {
   Copy,
   GripVertical,
   Layers,
-  PanelLeft,
+  PanelRight,
   RotateCcw,
   Trash2,
 } from "lucide-react";
@@ -58,18 +58,18 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
     elementId?: string;
   }>();
   const [selectedElementId, setSelectedElementId] = useState<string>();
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [dockOpen, setDockOpen] = useState(false);
 
   useEffect(() => {
-    if (!mobileDrawerOpen) return;
+    if (!dockOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setMobileDrawerOpen(false);
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        setDockOpen(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [mobileDrawerOpen]);
+  }, [dockOpen]);
 
   useDragDropMonitor<{
     type?: ElementsType;
@@ -144,6 +144,7 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
         return nextElements;
       });
       setSelectedElementId(newElement.id);
+      setDockOpen(true);
     },
   });
 
@@ -152,7 +153,9 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
     const newElement = FormElements[type].constuct(crypto.randomUUID());
     onElementsChange((prev) => [...prev, newElement]);
     setSelectedElementId(newElement.id);
-    setMobileDrawerOpen(false);
+    if (window.innerWidth < 1024) {
+      setDockOpen(false);
+    }
   };
 
   /** Reorder element up/down (touch and keyboard friendly) */
@@ -170,20 +173,21 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
     });
   };
 
-  const activeType = source?.data.isDesignerElement
-    ? source.data.type
-    : undefined;
+  const activeType =
+    source?.data.isDesignerElement || source?.data.isExistingElement
+      ? source.data.type
+      : undefined;
   const activeElement = activeType ? FormElements[activeType] : undefined;
+  const isExistingDrag = Boolean(source?.data.isExistingElement);
+  const draggedElementIndex = isExistingDrag
+    ? elements.findIndex(({ id }) => id === source?.data.elementId)
+    : -1;
+  const dropActionLabel = isExistingDrag ? "Move here" : "Drop here";
   const selectedInstance = elements.find(({ id }) => id === selectedElementId);
   const selectedElement = selectedInstance
     ? FormElements[selectedInstance.type]
     : undefined;
   const isDragging = Boolean(activeElement);
-
-  const totalElementCount = ElementCategories.reduce(
-    (sum, cat) => sum + cat.elements.length,
-    0,
-  );
 
   return (
     <div className="mx-auto flex w-full max-w-384 flex-col">
@@ -191,29 +195,19 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
         Element palette and form canvas. Add, reorder, and configure form fields.
       </p>
 
-      {/* Desktop column headers — above the workbench container */}
-      <div className="mb-3 hidden w-full lg:grid lg:grid-cols-12 lg:items-center">
-        <div className="flex items-center justify-between gap-2 px-1 pr-4 lg:col-span-4">
-          <div className="flex items-center gap-2">
-            <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground">
-              {selectedElement ? "Field Properties" : "Element Palette"}
-            </span>
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-primary">
-              {selectedElement ? selectedElement.designerBtn.label : totalElementCount}
-            </span>
-          </div>
+      {/* Canvas toolbar — outside the workbench container on both mobile and desktop */}
+      <div className="mb-2.5 flex w-full items-center justify-between gap-3 px-0.5 sm:mb-3 sm:px-1">
+        <div className="flex items-center gap-2">
+          <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+          <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground">
+            Form Canvas
+          </span>
+          <span className="hidden rounded-full bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-primary lg:inline-flex">
+            {elements.length} {elements.length === 1 ? "field" : "fields"}
+          </span>
         </div>
-        <div className="flex items-center justify-between gap-2 pl-6 pr-1 lg:col-span-8">
-          <div className="flex items-center gap-2">
-            <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground">
-              Form Canvas
-            </span>
-            <span className="rounded-full bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-primary">
-              {elements.length} {elements.length === 1 ? "field" : "fields"}
-            </span>
-          </div>
+
+        <div className="flex items-center gap-2.5 sm:gap-3">
           {elements.length > 0 ? (
             <ClearCanvasDialog
               formName={formName}
@@ -231,148 +225,94 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
               </button>
             </ClearCanvasDialog>
           ) : null}
+
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (dockOpen && !selectedElement) {
+                        setDockOpen(false);
+                      } else {
+                        setSelectedElementId(undefined);
+                        setDockOpen(true);
+                      }
+                    }}
+                    aria-label={dockOpen && !selectedElement ? "Close element palette" : "Open element palette"}
+                    aria-expanded={dockOpen && !selectedElement}
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-primary bg-primary px-2.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-primary-foreground shadow-xs transition-all hover:bg-primary/90 active:scale-[0.98] sm:gap-2 sm:px-3 sm:text-[11px]",
+                      dockOpen && !selectedElement && "ring-2 ring-primary/30",
+                    )}
+                  />
+                }
+              >
+                <PanelRight className="size-3.5" />
+                <span>Elements</span>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                {dockOpen && !selectedElement ? "Hide element palette" : "Open element palette"}
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
       </div>
 
       <div className="flex w-full flex-col overflow-clip rounded-lg border border-border/80 bg-card/95 shadow-sm ring-1 ring-primary/10">
         {/* Mobile Drawer Backdrop */}
         <div
-          aria-hidden={!mobileDrawerOpen}
-          onClick={() => setMobileDrawerOpen(false)}
+          aria-hidden={!dockOpen}
+          onClick={() => setDockOpen(false)}
           className={cn(
-            "fixed inset-0 z-40 bg-background/70 backdrop-blur-[2px] transition-opacity duration-200 lg:hidden",
-            mobileDrawerOpen
+            "fixed inset-0 z-40 bg-background/70 backdrop-blur-[2px] transition-opacity duration-300 lg:hidden",
+            dockOpen
               ? "opacity-100 pointer-events-auto"
               : "opacity-0 pointer-events-none",
           )}
         />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 lg:min-h-[680px]">
-      {/* Left Column (Desktop) / Sliding Drawer (Mobile): Element Palette & Field Properties */}
-      <DesignerSidebar
-        categories={ElementCategories}
-        selectedElement={selectedElement}
-        selectedInstance={selectedInstance}
-        mobileOpen={mobileDrawerOpen}
-        onMobileClose={() => setMobileDrawerOpen(false)}
-        onAddElement={appendElement}
-        onUpdateElement={(updatedElement) => {
-          onElementsChange((currentElements) =>
-            currentElements.map((element) =>
-              element.id === updatedElement.id ? updatedElement : element,
-            ),
-          );
-        }}
-        onBack={() => setSelectedElementId(undefined)}
-      />
-
-      {/* Right Column: Main Canvas Area */}
+      <div className="flex flex-col lg:flex-row lg:min-h-[680px]">
+      {/* Main Canvas Area */}
       <div
         ref={canvasRef}
         onClick={() => setSelectedElementId(undefined)}
         className={cn(
-          // Full-bleed on mobile: the canvas owns the whole column, no parent padding.
-          "min-w-0 bg-background/40 p-0 transition-all sm:p-5 lg:col-span-8 lg:p-8",
-          isDragging && "bg-primary/[0.02]",
+          "relative flex min-w-0 flex-1 flex-col bg-card p-2.5 transition-all duration-300 ease-out sm:p-4 lg:px-5 lg:py-4",
+          isDragging && "bg-primary/[0.02] ring-2 ring-inset ring-primary/25",
         )}
       >
+        {/* Subtle warm accent along the top edge of the canvas */}
         <div
-          className={cn(
-            // No border/rounding below lg so the workbench frame is the only visible border.
-            "relative mx-auto flex h-full w-full max-w-3xl flex-col bg-card p-3 transition-all sm:p-5 lg:rounded-lg lg:border lg:p-8 lg:shadow-xs",
-            isDragging
-              ? "bg-primary/[0.02] ring-2 ring-inset ring-primary/25 lg:border-primary/50 lg:bg-card/95 lg:ring-primary/20"
-              : "lg:border-border/70",
-          )}
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 overflow-hidden"
         >
-          {/* Subtle warm accent along the top edge of the canvas */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 overflow-hidden rounded-lg"
-          >
-            <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-primary/5 to-transparent" />
-          </div>
-          {/* Canvas Header (mobile only — desktop header lives above) */}
-          <div className="mb-4 flex w-full items-center justify-between gap-2 border-b border-border/60 pb-3 lg:hidden">
-            <div className="flex items-center gap-2.5">
-              {/* Mobile Sidebar Trigger */}
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger
-                    render={
-                      <button
-                        type="button"
-                        aria-label={mobileDrawerOpen ? "Close element palette" : "Open element palette"}
-                        aria-expanded={mobileDrawerOpen}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (mobileDrawerOpen) {
-                            setMobileDrawerOpen(false);
-                          } else {
-                            // The header trigger always opens the element palette.
-                            setSelectedElementId(undefined);
-                            setMobileDrawerOpen(true);
-                          }
-                        }}
-                        className={cn(
-                          "lg:hidden inline-flex size-7 shrink-0 items-center justify-center rounded-md border border-primary bg-primary text-primary-foreground shadow-sm transition-all duration-150 hover:bg-primary/90 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                          mobileDrawerOpen && "ring-2 ring-primary/40",
-                        )}
-                      />
-                    }
-                  >
-                    <PanelLeft className="size-4" />
-                  </TooltipTrigger>
-                  <TooltipContent>Element palette</TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-
-              <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground">
-                Form Canvas
-              </span>
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-primary">
-                {elements.length}{" "}
-                {elements.length === 1 ? "field" : "fields"}
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              {elements.length > 0 ? (
-                <ClearCanvasDialog
-                  formName={formName}
-                  onConfirm={() => {
-                    onElementsChange([]);
-                    setSelectedElementId(undefined);
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-destructive"
-                  >
-                    <RotateCcw className="size-3" />
-                    <span>Reset</span>
-                  </button>
-                </ClearCanvasDialog>
-              ) : null}
-            </div>
-          </div>
+          <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-primary/5 to-transparent" />
+        </div>
 
           {/* Canvas Drop Area */}
-          <div className="flex w-full flex-col gap-3">
+          <div className={cn("flex w-full flex-1 flex-col", isDragging ? "gap-2" : "gap-0")}>
             <DesignerDropZone
               id="designer-drop-0"
               formElement={activeElement}
               isDragging={isDragging}
+              isTop
+              disabled={draggedElementIndex === 0}
+              actionLabel={dropActionLabel}
             />
 
             {elements.length > 0 ? (
               elements.map((element, index) => {
                 const DesignerComponent =
                   FormElements[element.type].designerComponent;
+                const isNoOpTarget =
+                  draggedElementIndex !== -1 &&
+                  (index === draggedElementIndex || index === draggedElementIndex + 1);
                 return (
                   <Fragment key={element.id}>
                     <DesignerFieldDropTarget
@@ -380,15 +320,14 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
                       elementId={element.id}
                       elementType={element.type}
                       isSelected={selectedElementId === element.id}
+                      disableDropTarget={isNoOpTarget}
                       canMoveUp={index > 0}
                       canMoveDown={index < elements.length - 1}
                       onMoveUp={() => moveElement(index, "up")}
                       onMoveDown={() => moveElement(index, "down")}
                       onClick={() => {
                         setSelectedElementId(element.id);
-                        if (window.innerWidth < 1024) {
-                          setMobileDrawerOpen(true);
-                        }
+                        setDockOpen(true);
                       }}
                       onDuplicate={() => {
                         const duplicateElement: FormElementInstance = {
@@ -421,12 +360,18 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
                       formElement={activeElement}
                       isDragging={isDragging}
                       isBottom={index === elements.length - 1}
+                      disabled={
+                        draggedElementIndex !== -1 &&
+                        (index + 1 === draggedElementIndex ||
+                          index + 1 === draggedElementIndex + 1)
+                      }
+                      actionLabel={dropActionLabel}
                     />
                   </Fragment>
                 );
               })
             ) : !activeElement ? (
-              <div className="flex min-h-64 flex-col items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/20 p-8 text-center">
+              <div className="flex min-h-64 flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/20 p-8 text-center">
                 <div className="flex size-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Layers className="size-6" />
                 </div>
@@ -434,18 +379,47 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
                   Canvas is empty
                 </h3>
                 <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-                  <span className="hidden lg:inline">
-                    Click any element in the palette to add it to your form.
-                  </span>
-                  <span className="lg:hidden">
-                    Tap the palette button above to add fields to your form.
-                  </span>
+                  Open the elements panel to add and arrange fields on your form.
                 </p>
+                {!dockOpen ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedElementId(undefined);
+                      setDockOpen(true);
+                    }}
+                    className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-2xs transition-colors hover:bg-primary/90"
+                  >
+                    <PanelRight className="size-3.5" />
+                    <span>Browse elements</span>
+                  </button>
+                ) : null}
               </div>
             ) : null}
           </div>
-        </div>
       </div>
+
+      {/* Right Dock Panel (Desktop & Mobile): Element Palette & Field Properties */}
+      <DesignerSidebar
+        categories={ElementCategories}
+        selectedElement={selectedElement}
+        selectedInstance={selectedInstance}
+        open={dockOpen}
+        onClose={() => {
+          setDockOpen(false);
+          setSelectedElementId(undefined);
+        }}
+        onAddElement={appendElement}
+        onUpdateElement={(updatedElement) => {
+          onElementsChange((currentElements) =>
+            currentElements.map((element) =>
+              element.id === updatedElement.id ? updatedElement : element,
+            ),
+          );
+        }}
+        onBack={() => setSelectedElementId(undefined)}
+      />
       </div>
     </div>
     </div>
@@ -461,6 +435,7 @@ interface DesignerFieldDropTargetProps {
   elementId: string;
   elementType: ElementsType;
   isSelected: boolean;
+  disableDropTarget?: boolean;
   canMoveUp: boolean;
   canMoveDown: boolean;
   onMoveUp: () => void;
@@ -476,6 +451,7 @@ function DesignerFieldDropTarget({
   elementId,
   elementType,
   isSelected,
+  disableDropTarget = false,
   canMoveUp,
   canMoveDown,
   onMoveUp,
@@ -497,38 +473,26 @@ function DesignerFieldDropTarget({
       type: elementType,
     },
   });
-  const { isDropTarget, ref: dropRef } = useDroppable({ id });
+  const { isDropTarget, ref: dropRef } = useDroppable({
+    id,
+    disabled: disableDropTarget,
+  });
+  const showDropTarget = !disableDropTarget && isDropTarget;
 
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-roledescription="form field"
-      aria-label={`${elementType} field — click to edit properties`}
-      aria-describedby="designer-drag-instructions"
       className={cn(
-        "group relative w-full cursor-pointer rounded-lg transition-all select-none",
-        isDropTarget
+        "group relative w-full rounded-lg transition-all select-none",
+        showDropTarget
           ? "ring-2 ring-primary ring-offset-2 ring-offset-card"
           : isSelected
             ? "ring-2 ring-primary ring-offset-2 ring-offset-card shadow-sm"
             : "hover:ring-1 hover:ring-primary/50",
         isDragging && "opacity-40",
       )}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget) return;
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onClick();
-        }
-      }}
     >
       {/* Drop-before indicator */}
-      {isDropTarget ? (
+      {showDropTarget ? (
         <div className="pointer-events-none absolute -top-3 left-0 z-20 flex w-full items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-primary">
           <span className="h-0.5 flex-1 bg-primary/70" />
           <span className="rounded-full bg-primary px-2.5 py-0.5 text-primary-foreground shadow-xs">
@@ -539,7 +503,7 @@ function DesignerFieldDropTarget({
       ) : null}
 
       {/* Action buttons — compact top-right strip on mobile, floating on sm+ */}
-      <div className="mb-1.5 flex items-center justify-end sm:mb-0">
+      <div className="mb-1 flex items-center justify-end sm:mb-0">
         <div
           className={cn(
             "flex items-center gap-0.5 rounded-lg border border-border/70 bg-card/95 p-0.5 shadow-2xs backdrop-blur-sm transition-opacity",
@@ -603,17 +567,37 @@ function DesignerFieldDropTarget({
         </div>
       </div>
 
-      {/* Drop-target ref wrapper */}
-      <div ref={dropRef}>{children}</div>
+      {/* Drop-target & click-to-select card surface (preview inputs kept non-interactive) */}
+      <div
+        ref={dropRef}
+        role="button"
+        tabIndex={0}
+        aria-roledescription="form field"
+        aria-label={`${elementType} field — click to edit properties`}
+        aria-describedby="designer-drag-instructions"
+        className="cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        onClick={(e) => {
+          e.stopPropagation();
+          onClick();
+        }}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            onClick();
+          }
+        }}
+      >
+        <div className="pointer-events-none">{children}</div>
+      </div>
 
       {/* Drag grip handle — only this initiates dragging */}
-      <div
+      <button
         ref={gripRef}
+        type="button"
         onClick={(e) => e.stopPropagation()}
         title="Drag to reorder"
         aria-label="Drag handle — drag to reorder this field"
-        role="button"
-        tabIndex={0}
         className={cn(
           "absolute left-2 top-1/2 z-20 hidden -translate-y-1/2 cursor-grab touch-none rounded-md p-1 text-muted-foreground/50 transition-all sm:flex",
           isSelected
@@ -621,10 +605,9 @@ function DesignerFieldDropTarget({
             : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100",
           "hover:bg-primary/10 hover:text-primary active:cursor-grabbing",
         )}
-        onKeyDown={(e) => e.stopPropagation()}
       >
         <GripVertical className="size-4" />
-      </div>
+      </button>
     </div>
   );
 }

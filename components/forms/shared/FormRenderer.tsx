@@ -98,6 +98,11 @@ export function FormFieldsRenderer({
     <>
       {elements.map((element) => {
         const label = readText(element, "label", "Field");
+        const fieldId = `form-field-${element.id}`;
+        const helperText =
+          typeof element.extraAttributes?.helperText === "string"
+            ? element.extraAttributes.helperText.trim()
+            : "";
         const required = Boolean(element.extraAttributes?.required);
         const error = errors[element.id];
 
@@ -146,26 +151,34 @@ export function FormFieldsRenderer({
             );
           case "Separator":
             return <hr key={element.id} className="border-border/70" />;
-          case "Spacer":
+          case "Spacer": {
+            const height = Math.min(
+              320,
+              Math.max(8, Number(element.extraAttributes?.height) || 64),
+            );
             return (
               <div
                 key={element.id}
-                style={{
-                  height: `${Number(element.extraAttributes?.height ?? 64)}px`,
-                }}
+                style={{ height: `${height}px` }}
                 aria-hidden="true"
               />
             );
+          }
           case "DatePicker": {
             const selectedDate = parseDateValue(formValues[element.id]);
+            const minDate = parseDateValue(element.extraAttributes?.minDate);
+            const maxDate = parseDateValue(element.extraAttributes?.maxDate);
             return (
               <div key={element.id} className="space-y-1.5">
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor={fieldId} className="text-sm font-medium text-foreground">
                   {label}
                   {required ? <span className="ml-1 text-primary">*</span> : null}
                 </label>
                 <Popover>
-                  <PopoverTrigger className="flex h-10 w-full items-center justify-start rounded-lg border border-border/70 bg-background px-3 text-left text-sm text-foreground outline-none transition-colors hover:bg-muted/40 focus:border-primary focus:ring-2 focus:ring-primary/20">
+                  <PopoverTrigger
+                    id={fieldId}
+                    className="flex h-10 w-full items-center justify-start rounded-lg border border-border/70 bg-background px-3 text-left text-sm text-foreground outline-none transition-colors hover:bg-muted/40 focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  >
                     {selectedDate
                       ? selectedDate.toLocaleDateString()
                       : "Pick a date"}
@@ -174,12 +187,20 @@ export function FormFieldsRenderer({
                     <Calendar
                       mode="single"
                       selected={selectedDate}
+                      disabled={(date) => {
+                        if (minDate && date < minDate) return true;
+                        if (maxDate && date > maxDate) return true;
+                        return false;
+                      }}
                       onSelect={(date) =>
                         handleChange(element.id, date ? formatDateValue(date) : "")
                       }
                     />
                   </PopoverContent>
                 </Popover>
+                {helperText ? (
+                  <p className="text-xs text-muted-foreground">{helperText}</p>
+                ) : null}
                 {error ? (
                   <p className="text-xs text-destructive">{error}</p>
                 ) : null}
@@ -189,8 +210,8 @@ export function FormFieldsRenderer({
           case "Select": {
             const options = readOptions(element);
             return (
-              <div key={element.id} className="space-y-2">
-                <label className="text-sm font-medium text-foreground">
+              <div key={element.id} className="space-y-1.5">
+                <label htmlFor={fieldId} className="text-sm font-medium text-foreground">
                   {label}
                   {required ? <span className="ml-1 text-primary">*</span> : null}
                 </label>
@@ -200,7 +221,10 @@ export function FormFieldsRenderer({
                     value={String(formValues[element.id] ?? "")}
                     onValueChange={(value) => handleChange(element.id, value)}
                   >
-                    <SelectTrigger className="h-10 w-full rounded-lg border-border/70 bg-background text-foreground">
+                    <SelectTrigger
+                      id={fieldId}
+                      className="h-10 w-full rounded-lg border-border/70 bg-background text-foreground"
+                    >
                       <SelectValue placeholder="Select an option..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -212,36 +236,33 @@ export function FormFieldsRenderer({
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    Options:
-                  </span>
-                  {options.map((opt, idx) => (
-                    <span
-                      key={idx}
-                      className="rounded-md border border-border/70 bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-foreground"
-                    >
-                      {opt}
-                    </span>
-                  ))}
-                </div>
+                {helperText ? (
+                  <p className="text-xs text-muted-foreground">{helperText}</p>
+                ) : null}
                 {error ? (
                   <p className="text-xs text-destructive">{error}</p>
                 ) : null}
               </div>
             );
           }
-          case "NumberField":
+          case "NumberField": {
+            const rawMin = element.extraAttributes?.min;
+            const rawMax = element.extraAttributes?.max;
+            const min = rawMin !== "" && rawMin !== undefined ? Number(rawMin) : Number.NaN;
+            const max = rawMax !== "" && rawMax !== undefined ? Number(rawMax) : Number.NaN;
             return (
               <div key={element.id} className="space-y-1.5">
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor={fieldId} className="text-sm font-medium text-foreground">
                   {label}
                   {required ? <span className="ml-1 text-primary">*</span> : null}
                 </label>
                 <div className="flex items-center gap-2">
                   <Hash className="size-4 shrink-0 text-primary" />
                   <input
+                    id={fieldId}
                     type="number"
+                    min={Number.isFinite(min) ? min : undefined}
+                    max={Number.isFinite(max) ? max : undefined}
                     placeholder={readText(
                       element,
                       "placeholder",
@@ -252,11 +273,15 @@ export function FormFieldsRenderer({
                     className="h-10 w-full rounded-lg border border-border/70 bg-background px-3 text-sm text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20"
                   />
                 </div>
+                {helperText ? (
+                  <p className="text-xs text-muted-foreground">{helperText}</p>
+                ) : null}
                 {error ? (
                   <p className="text-xs text-destructive">{error}</p>
                 ) : null}
               </div>
             );
+          }
           case "Checkbox": {
             const options = readCheckboxOptions(element);
             const hasOptions = options.length > 0;
@@ -296,19 +321,9 @@ export function FormFieldsRenderer({
                       </label>
                     ))}
                   </div>
-                  <div className="flex flex-wrap items-center gap-1.5 pl-6 pt-0.5">
-                    <span className="text-[11px] font-medium text-muted-foreground">
-                      Options:
-                    </span>
-                    {options.map((opt, idx) => (
-                      <span
-                        key={idx}
-                        className="rounded-md border border-border/70 bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-foreground"
-                      >
-                        {opt}
-                      </span>
-                    ))}
-                  </div>
+                  {helperText ? (
+                    <p className="text-xs text-muted-foreground">{helperText}</p>
+                  ) : null}
                   {error ? (
                     <p className="text-xs text-destructive">{error}</p>
                   ) : null}
@@ -331,6 +346,9 @@ export function FormFieldsRenderer({
                     {required ? <span className="ml-1 text-primary">*</span> : null}
                   </span>
                 </label>
+                {helperText ? (
+                  <p className="pl-6 text-xs text-muted-foreground">{helperText}</p>
+                ) : null}
                 {error ? (
                   <p className="text-xs text-destructive">{error}</p>
                 ) : null}
@@ -361,19 +379,9 @@ export function FormFieldsRenderer({
                     </label>
                   ))}
                 </RadioGroup>
-                <div className="flex flex-wrap items-center gap-1.5 pl-6 pt-0.5">
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    Options:
-                  </span>
-                  {options.map((opt, idx) => (
-                    <span
-                      key={idx}
-                      className="rounded-md border border-border/70 bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-foreground"
-                    >
-                      {opt}
-                    </span>
-                  ))}
-                </div>
+                {helperText ? (
+                  <p className="text-xs text-muted-foreground">{helperText}</p>
+                ) : null}
                 {error ? (
                   <p className="text-xs text-destructive">{error}</p>
                 ) : null}
@@ -387,11 +395,12 @@ export function FormFieldsRenderer({
             );
             return (
               <div key={element.id} className="space-y-1.5">
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor={fieldId} className="text-sm font-medium text-foreground">
                   {label}
                   {required ? <span className="ml-1 text-primary">*</span> : null}
                 </label>
                 <textarea
+                  id={fieldId}
                   rows={rows}
                   placeholder={readText(
                     element,
@@ -416,13 +425,14 @@ export function FormFieldsRenderer({
           case "EmailField":
             return (
               <div key={element.id} className="space-y-1.5">
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor={fieldId} className="text-sm font-medium text-foreground">
                   {label}
                   {required ? <span className="ml-1 text-primary">*</span> : null}
                 </label>
                 <div className="flex items-center gap-2">
                   <Mail className="size-4 shrink-0 text-primary" />
                   <input
+                    id={fieldId}
                     type="email"
                     placeholder={readText(
                       element,
@@ -447,13 +457,14 @@ export function FormFieldsRenderer({
           case "PhoneField":
             return (
               <div key={element.id} className="space-y-1.5">
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor={fieldId} className="text-sm font-medium text-foreground">
                   {label}
                   {required ? <span className="ml-1 text-primary">*</span> : null}
                 </label>
                 <div className="flex items-center gap-2">
                   <Phone className="size-4 shrink-0 text-primary" />
                   <input
+                    id={fieldId}
                     type="tel"
                     placeholder={readText(
                       element,
@@ -478,13 +489,14 @@ export function FormFieldsRenderer({
           case "URLField":
             return (
               <div key={element.id} className="space-y-1.5">
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor={fieldId} className="text-sm font-medium text-foreground">
                   {label}
                   {required ? <span className="ml-1 text-primary">*</span> : null}
                 </label>
                 <div className="flex items-center gap-2">
                   <Link2 className="size-4 shrink-0 text-primary" />
                   <input
+                    id={fieldId}
                     type="url"
                     placeholder={readText(
                       element,
@@ -568,11 +580,12 @@ export function FormFieldsRenderer({
           default:
             return (
               <div key={element.id} className="space-y-1.5">
-                <label className="text-sm font-medium text-foreground">
+                <label htmlFor={fieldId} className="text-sm font-medium text-foreground">
                   {label}
                   {required ? <span className="ml-1 text-primary">*</span> : null}
                 </label>
                 <input
+                  id={fieldId}
                   type="text"
                   placeholder={readText(
                     element,

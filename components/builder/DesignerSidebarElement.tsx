@@ -4,7 +4,15 @@ import { cn } from "cn";
 import { GripVertical, Plus } from "lucide-react";
 import { useDraggable } from "@dnd-kit/react";
 
-import { type FormElement } from "@/components/builder/FormElements";
+import {
+  ELEMENT_DESCRIPTIONS,
+  type FormElement,
+} from "@/components/builder/FormElements";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface DesignerSidebarElementProps {
   formElement: FormElement;
@@ -32,54 +40,59 @@ export default function DesignerSidebarElement({
 
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-label={`Add ${label} to canvas`}
-      title={`Add ${label}`}
       className={cn(
-        "group relative flex w-full min-w-0 cursor-pointer flex-col gap-2 rounded-lg border border-border/60 bg-background/70 p-2.5 transition-all",
-        "hover:border-primary/50 hover:bg-primary/[0.04] hover:shadow-xs",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-        "active:scale-[0.98]",
+        "group relative h-full w-full min-w-0",
         isDragging && "pointer-events-none opacity-40",
       )}
-      onClick={onAdd}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onAdd();
-        }
-      }}
     >
-      <div className="flex w-full items-center justify-between gap-1">
-        {/* Icon badge — swaps to a plus on hover as the add affordance */}
-        <div className="relative flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-          <Icon className="size-3.5 transition-opacity group-hover:opacity-0" />
-          <Plus className="absolute size-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
-        </div>
-
-        {/* Drag handle */}
-        <div
-          ref={gripRef}
-          role="button"
-          tabIndex={-1}
-          aria-label={`Drag handle for ${label}`}
-          title="Drag to place precisely on canvas"
-          className={cn(
-            "cursor-grab touch-none rounded p-1 text-muted-foreground/40 transition-colors",
-            "hover:bg-primary/10 hover:text-primary active:cursor-grabbing",
-          )}
-          onClick={(e) => e.stopPropagation()}
-          onKeyDown={(e) => e.stopPropagation()}
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <button
+              type="button"
+              aria-label={`Add ${label} to canvas — ${ELEMENT_DESCRIPTIONS[formElement.type]}`}
+              onClick={onAdd}
+              className={cn(
+                "flex h-full w-full min-w-0 cursor-pointer flex-col gap-2 rounded-lg border border-border/60 bg-background/70 p-2.5 text-left transition-all",
+                "hover:border-primary/50 hover:bg-primary/[0.04] hover:shadow-xs",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
+                "active:scale-[0.98]",
+              )}
+            />
+          }
         >
-          <GripVertical className="size-3" />
-        </div>
-      </div>
+          <div className="flex w-full items-center justify-between gap-1 pr-6">
+            {/* Icon badge — swaps to a plus on hover as the add affordance */}
+            <div className="relative flex size-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+              <Icon className="size-3.5 transition-opacity group-hover:opacity-0" />
+              <Plus className="absolute size-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+            </div>
+          </div>
 
-      {/* Label */}
-      <div className="min-w-0 whitespace-normal break-words text-[11px] font-semibold leading-tight text-foreground transition-colors group-hover:text-primary">
-        {label}
-      </div>
+          {/* Label */}
+          <div className="min-w-0 whitespace-normal break-words text-[11px] font-semibold leading-tight text-foreground transition-colors group-hover:text-primary">
+            {label}
+          </div>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="text-center">
+          {ELEMENT_DESCRIPTIONS[formElement.type]}
+        </TooltipContent>
+      </Tooltip>
+
+      {/* Drag handle — sibling button so interactive elements are never nested */}
+      <button
+        ref={gripRef}
+        type="button"
+        tabIndex={-1}
+        aria-label={`Drag handle for ${label}`}
+        title="Drag to place precisely on canvas"
+        className={cn(
+          "absolute right-2 top-2.5 cursor-grab touch-none rounded p-1 text-muted-foreground/40 transition-colors",
+          "hover:bg-primary/10 hover:text-primary active:cursor-grabbing",
+        )}
+      >
+        <GripVertical className="size-3" />
+      </button>
     </div>
   );
 }

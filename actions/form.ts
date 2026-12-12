@@ -213,10 +213,11 @@ export const updateFormName = async (id: string, name: string) => {
   }
 
   const formId = parseFormId(id);
-  const trimmedName = name.trim();
-  if (!trimmedName) {
-    throw new Error("Form name is required");
+  const validation = formSchema.shape.name.safeParse(name);
+  if (!validation.success) {
+    throw new Error(validation.error.issues[0]?.message ?? "Form name is required");
   }
+  const trimmedName = validation.data;
 
   try {
     const form = await prisma.form.updateMany({
@@ -235,6 +236,8 @@ export const updateFormName = async (id: string, name: string) => {
   }
 
   revalidatePath(`/builder/${id}`);
+  revalidatePath(`/builder/${id}/preview`);
+  revalidatePath(`/forms/${id}`);
   revalidatePath("/console");
   return trimmedName;
 };
@@ -414,7 +417,6 @@ export const updateFormRateLimit = async (id: string, rateLimitPerHour: number) 
   revalidatePath("/console");
 };
 
-const maxSubmissionPayloadLength = 100_000;
 const shareURLPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function validateShareURL(shareURL: string) {

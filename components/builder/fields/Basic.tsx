@@ -155,21 +155,29 @@ export const SpacerFormElement: FormElement = {
     extraAttributes: { height: "64" },
   }),
   designerBtn: { icon: MoveVertical, label: "Space" },
-  designerComponent: ({ element }) => (
-    <div
-      style={{ height: `${Number(element.extraAttributes?.height ?? 64)}px` }}
-      className="flex w-full items-center justify-center rounded-lg border border-dashed border-border/70 bg-card/50 text-xs text-muted-foreground shadow-2xs"
-    >
-      Spacer ({Number(element.extraAttributes?.height ?? 64)}px)
-    </div>
-  ),
+  designerComponent: ({ element }) => {
+    const height = Math.min(
+      320,
+      Math.max(8, Number(element.extraAttributes?.height) || 64),
+    );
+    return (
+      <div
+        style={{ height: `${height}px` }}
+        className="flex w-full items-center justify-center rounded-lg border border-dashed border-border/70 bg-card/50 text-xs text-muted-foreground shadow-2xs"
+      >
+        Spacer ({height}px)
+      </div>
+    );
+  },
   propertiesComponent: ({ element, updateElement }) => (
     <PropertiesGroup>
-      <TextProperty
+      <NumberProperty
         element={element}
         updateElement={updateElement!}
         name="height"
         label="Height (px)"
+        min={8}
+        max={320}
       />
     </PropertiesGroup>
   ),
@@ -201,6 +209,8 @@ export const DatePickerFormElement: FormElement = {
           {required ? <span className="text-primary">*</span> : null}
         </div>
         <Input
+          readOnly
+          tabIndex={-1}
           type="date"
           placeholder="Pick a date"
           className="cursor-pointer rounded-lg border-border/70 bg-background/50 text-foreground"
@@ -275,7 +285,10 @@ export const SelectFormElement: FormElement = {
         {/* Real interactive select dropdown */}
         <div className="relative">
           <Select defaultValue="">
-            <SelectTrigger className="h-10 w-full rounded-lg border-border/70 bg-background/60 text-foreground">
+            <SelectTrigger
+              tabIndex={-1}
+              className="h-10 w-full rounded-lg border-border/70 bg-background/60 text-foreground"
+            >
               <SelectValue placeholder={`Choose an option (${options.length})`} />
             </SelectTrigger>
             <SelectContent>
@@ -324,7 +337,7 @@ export const SelectFormElement: FormElement = {
         label="Helper text"
       />
       <RequiredProperty element={element} updateElement={updateElement!} />
-      <OptionsProperty element={element} updateElement={updateElement!} />
+      <OptionsProperty element={element} updateElement={updateElement!} minOptions={0} />
     </PropertiesGroup>
   ),
   formComponent: () => <select />,
@@ -359,6 +372,8 @@ export const NumberFieldFormElement: FormElement = {
           {required ? <span className="text-primary">*</span> : null}
         </div>
         <Input
+          readOnly
+          tabIndex={-1}
           type="number"
           placeholder={placeholder}
           className="cursor-text rounded-lg border-border/70 bg-background/50 text-foreground"
@@ -492,7 +507,7 @@ export const CheckboxFormElement: FormElement = {
         label="Helper text"
       />
       <RequiredProperty element={element} updateElement={updateElement!} />
-      <OptionsProperty element={element} updateElement={updateElement!} />
+      <OptionsProperty element={element} updateElement={updateElement!} minOptions={0} />
     </PropertiesGroup>
   ),
   formComponent: () => <input type="checkbox" />,
@@ -574,7 +589,7 @@ export const RadioFormElement: FormElement = {
         label="Helper text"
       />
       <RequiredProperty element={element} updateElement={updateElement!} />
-      <OptionsProperty element={element} updateElement={updateElement!} />
+      <OptionsProperty element={element} updateElement={updateElement!} minOptions={0} />
     </PropertiesGroup>
   ),
   formComponent: () => <input type="radio" />,

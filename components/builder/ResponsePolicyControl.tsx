@@ -61,7 +61,7 @@ export default function ResponsePolicyControl({
   return (
     <TooltipProvider>
       <Tooltip>
-        <TooltipTrigger render={<div className="flex min-w-0 flex-1 sm:flex-initial" />}>
+        <TooltipTrigger render={<div className="flex w-full min-w-0 sm:w-auto" />}>
           <Select
             value={policy}
             onValueChange={(value) => void updatePolicy(value as ResponsePolicy)}
@@ -69,12 +69,12 @@ export default function ResponsePolicyControl({
           >
             <SelectTrigger
               size="sm"
-              className="h-8 w-full justify-between rounded-l-lg rounded-r-none border-transparent bg-primary px-2.5 text-xs font-medium text-primary-foreground shadow-2xs transition-colors hover:bg-primary/90 focus-visible:border-primary focus-visible:ring-primary/30 sm:w-[176px] sm:px-3 dark:bg-primary dark:hover:bg-primary/90 [&_svg]:text-primary-foreground"
+              className="h-8 w-full justify-between rounded-lg border-transparent bg-primary px-3 text-xs font-medium text-primary-foreground shadow-2xs transition-colors hover:bg-primary/90 focus-visible:border-primary focus-visible:ring-primary/30 sm:w-[184px] sm:rounded-r-none dark:bg-primary dark:hover:bg-primary/90 [&_svg]:text-primary-foreground"
               aria-label="Response policy"
             >
               <span className="flex min-w-0 items-center gap-1.5">
                 <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-                <SelectValue className="truncate">
+                <SelectValue>
                   {policy === "ONE_PER_BROWSER" ? "One per browser" : "Unlimited responses"}
                 </SelectValue>
               </span>

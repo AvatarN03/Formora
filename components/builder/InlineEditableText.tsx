@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Pencil } from "lucide-react";
 import { cn } from "cn";
 
 interface InlineEditableTextProps {
@@ -103,19 +104,41 @@ export function InlineEditableText({
 
   const Tag = as;
   const isEmpty = !value;
+  const startEditing = () => {
+    setDraft(value);
+    setIsEditing(true);
+  };
 
   return (
-    <div>
+    <div className="group inline-flex max-w-full items-center gap-2">
       <Tag
-        onDoubleClick={() => {
-          setDraft(value);
-          setIsEditing(true);
+        tabIndex={0}
+        onDoubleClick={startEditing}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === "F2") {
+            event.preventDefault();
+            startEditing();
+          }
         }}
         title={title}
-        className={cn(displayClassName, isEmpty && emptyClassName)}
+        aria-label={`${ariaLabel}: ${value || emptyLabel || "Empty"}. Press Enter or double-click to edit.`}
+        className={cn(
+          displayClassName,
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+          isEmpty && emptyClassName,
+        )}
       >
         {value || emptyLabel}
       </Tag>
+      <button
+        type="button"
+        onClick={startEditing}
+        aria-label={`Edit ${ariaLabel.toLowerCase()}`}
+        title={title}
+        className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground/70 transition-all hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
+      >
+        <Pencil className="size-3.5" />
+      </button>
     </div>
   );
 }

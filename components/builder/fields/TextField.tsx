@@ -35,6 +35,8 @@ export const TextFieldFormElement: FormElement = {
                 {element.extraAttributes?.required ? <span className="text-primary">*</span> : null}
             </div>
             <Input
+                readOnly
+                tabIndex={-1}
                 placeholder={String(element.extraAttributes?.placeholder ?? "Enter text")}
                 className="cursor-text rounded-lg border-border/70 bg-background/50 text-foreground"
             />
@@ -55,7 +57,7 @@ export const TextFieldFormElement: FormElement = {
                 updateElement={updateElement!}
                 name="pattern"
                 label="Regex pattern (optional)"
-                placeholder="e.g. ^[A-Z]{3}-\\d+$"
+                placeholder="e.g. ^[A-Z]{3}-\d+$"
             />
             <RequiredProperty element={element} updateElement={updateElement!} />
         </PropertiesGroup>

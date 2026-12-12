@@ -129,9 +129,11 @@ export function RequiredProperty({
 export function OptionsProperty({
   element,
   updateElement,
+  minOptions = 1,
 }: {
   element: FormElementInstance;
   updateElement: (element: FormElementInstance) => void;
+  minOptions?: number;
 }) {
   const rawOptions = element.extraAttributes?.options;
   const options =
@@ -140,17 +142,19 @@ export function OptionsProperty({
       : ["Option 1", "Option 2"];
 
   const [newOption, setNewOption] = useState("");
+  const trimmedNew = newOption.trim();
+  const isDuplicateNew =
+    Boolean(trimmedNew) && options.some((opt) => opt.trim() === trimmedNew);
 
   const addOption = () => {
-    const trimmed = newOption.trim();
-    if (!trimmed) return;
-    const nextOptions = [...options, trimmed];
+    if (!trimmedNew || isDuplicateNew) return;
+    const nextOptions = [...options, trimmedNew];
     updateAttributes(element, updateElement, { options: nextOptions });
     setNewOption("");
   };
 
   const removeOption = (indexToRemove: number) => {
-    if (options.length <= 1) return;
+    if (options.length <= minOptions) return;
     const nextOptions = options.filter((_, idx) => idx !== indexToRemove);
     updateAttributes(element, updateElement, { options: nextOptions });
   };
@@ -164,55 +168,70 @@ export function OptionsProperty({
     <div className="space-y-2.5">
       <div className="flex items-center justify-between">
         <Label className="text-xs font-semibold text-foreground">Options</Label>
-        <span className="text-[11px] text-muted-foreground">{options.length} options</span>
+        <span className="text-[11px] text-muted-foreground">
+          {options.length} {options.length === 1 ? "option" : "options"}
+        </span>
       </div>
 
-      <div className="space-y-1.5">
-        {options.map((option, index) => (
-          <div key={index} className="flex items-center gap-1.5">
-            <Input
-              value={option}
-              onChange={(e) => updateOptionText(index, e.target.value)}
-              className="h-8 rounded-lg border-border/70 bg-background text-xs shadow-2xs"
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={options.length <= 1}
-              onClick={() => removeOption(index)}
-              className="size-8 shrink-0 rounded-lg p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"
-              aria-label="Remove option"
-            >
-              <Trash2 className="size-3.5" />
-            </Button>
-          </div>
-        ))}
-      </div>
+      {options.length === 0 ? (
+        <p className="rounded-lg border border-dashed border-border/70 bg-muted/20 px-3 py-2 text-[11px] text-muted-foreground">
+          Single checkbox mode — add options below to turn this into a multi-select group.
+        </p>
+      ) : (
+        <div className="space-y-1.5">
+          {options.map((option, index) => (
+            <div key={index} className="flex items-center gap-1.5">
+              <Input
+                value={option}
+                onChange={(e) => updateOptionText(index, e.target.value)}
+                placeholder={`Option ${index + 1}`}
+                className="h-8 rounded-lg border-border/70 bg-background text-xs shadow-2xs"
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={options.length <= minOptions}
+                onClick={() => removeOption(index)}
+                className="size-8 shrink-0 rounded-lg p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"
+                aria-label="Remove option"
+              >
+                <Trash2 className="size-3.5" />
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
 
-      <div className="flex items-center gap-1.5 pt-1">
-        <Input
-          placeholder="New option name..."
-          value={newOption}
-          onChange={(e) => setNewOption(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              addOption();
-            }
-          }}
-          className="h-8 rounded-lg border-border/70 bg-background text-xs shadow-2xs"
-        />
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={addOption}
-          className="h-8 shrink-0 gap-1 rounded-lg border-border/70 px-2.5 text-xs font-medium hover:border-primary hover:text-primary"
-        >
-          <Plus className="size-3.5" />
-          <span>Add</span>
-        </Button>
+      <div className="space-y-1 pt-1">
+        <div className="flex items-center gap-1.5">
+          <Input
+            placeholder="New option name..."
+            value={newOption}
+            onChange={(e) => setNewOption(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addOption();
+              }
+            }}
+            className="h-8 rounded-lg border-border/70 bg-background text-xs shadow-2xs"
+          />
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={!trimmedNew || isDuplicateNew}
+            onClick={addOption}
+            className="h-8 shrink-0 gap-1 rounded-lg border-border/70 px-2.5 text-xs font-medium hover:border-primary hover:text-primary disabled:opacity-40"
+          >
+            <Plus className="size-3.5" />
+            <span>Add</span>
+          </Button>
+        </div>
+        {isDuplicateNew ? (
+          <p className="text-[11px] text-destructive">That option already exists.</p>
+        ) : null}
       </div>
     </div>
   );
