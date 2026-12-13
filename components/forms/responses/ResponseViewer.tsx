@@ -17,7 +17,6 @@ import {
   formatResponseValue,
   getPaginationItems,
   isAnsweredValue,
-  parseResponse,
 } from "@/lib/response-analytics";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,7 +61,7 @@ export type ResponseViewerColumn = {
 
 export type ResponseViewerRecord = {
   id: number;
-  content: string;
+  values: Record<string, unknown>;
   createdAt: string;
   locationGroup: string;
 };
@@ -136,7 +135,7 @@ export default function ResponseViewer({
     const totalCount = submissions.length;
 
     return submissions.map((submission, index) => {
-      const values = parseResponse(submission.content);
+      const values = submission.values;
       const answeredCount = columns.filter((column) =>
         isAnsweredValue(values[column.id]),
       ).length;
@@ -148,7 +147,6 @@ export default function ResponseViewer({
 
       return {
         ...submission,
-        values,
         answeredCount,
         responseNumber: totalCount - index,
         searchable: `${submission.locationGroup.toLowerCase()} ${answerSummary}`,

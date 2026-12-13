@@ -28,7 +28,6 @@ export const H1FormElement: FormElement = {
       <TextProperty element={element} updateElement={updateElement!} name="text" label="Heading text" />
     </PropertiesGroup>
   ),
-  formComponent: () => <h1>Heading 1</h1>,
 };
 
 export const H2FormElement: FormElement = {
@@ -53,5 +52,4 @@ export const H2FormElement: FormElement = {
       <TextProperty element={element} updateElement={updateElement!} name="text" label="Heading text" />
     </PropertiesGroup>
   ),
-  formComponent: () => <h2>Heading 2</h2>,
 };

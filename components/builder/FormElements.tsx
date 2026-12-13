@@ -63,7 +63,6 @@ export type FormElement = {
 
     designerComponent: React.FC<ElementComponentProps>
     propertiesComponent: React.FC<ElementComponentProps>
-    formComponent: React.FC
 }
 
 type FormElementType = {

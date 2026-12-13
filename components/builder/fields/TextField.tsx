@@ -62,5 +62,4 @@ export const TextFieldFormElement: FormElement = {
             <RequiredProperty element={element} updateElement={updateElement!} />
         </PropertiesGroup>
     ),
-    formComponent: () => <div>TextField Form</div>
 }

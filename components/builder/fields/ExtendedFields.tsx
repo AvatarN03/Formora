@@ -62,7 +62,6 @@ export const TextAreaFormElement: FormElement = {
       <RequiredProperty element={element} updateElement={updateElement!} />
     </PropertiesGroup>
   ),
-  formComponent: () => <textarea />,
 };
 
 export const EmailFieldFormElement: FormElement = {
@@ -106,7 +105,6 @@ export const EmailFieldFormElement: FormElement = {
       <RequiredProperty element={element} updateElement={updateElement!} />
     </PropertiesGroup>
   ),
-  formComponent: () => <input type="email" />,
 };
 
 export const PhoneFieldFormElement: FormElement = {
@@ -150,7 +148,6 @@ export const PhoneFieldFormElement: FormElement = {
       <RequiredProperty element={element} updateElement={updateElement!} />
     </PropertiesGroup>
   ),
-  formComponent: () => <input type="tel" />,
 };
 
 export const URLFieldFormElement: FormElement = {
@@ -194,7 +191,6 @@ export const URLFieldFormElement: FormElement = {
       <RequiredProperty element={element} updateElement={updateElement!} />
     </PropertiesGroup>
   ),
-  formComponent: () => <input type="url" />,
 };
 
 export const RatingFieldFormElement: FormElement = {
@@ -245,5 +241,4 @@ export const RatingFieldFormElement: FormElement = {
       <RequiredProperty element={element} updateElement={updateElement!} />
     </PropertiesGroup>
   ),
-  formComponent: () => <div>Rating</div>,
 };

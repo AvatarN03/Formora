@@ -63,7 +63,6 @@ export const ParagraphFormElement: FormElement = {
       />
     </PropertiesGroup>
   ),
-  formComponent: () => <p>Add supporting text to your form.</p>,
 };
 
 export const LabelFormElement: FormElement = {
@@ -113,7 +112,6 @@ export const LabelFormElement: FormElement = {
       <RequiredProperty element={element} updateElement={updateElement!} />
     </PropertiesGroup>
   ),
-  formComponent: () => <label>Label Text</label>,
 };
 
 export const SeparatorFormElement: FormElement = {
@@ -144,7 +142,6 @@ export const SeparatorFormElement: FormElement = {
       />
     </PropertiesGroup>
   ),
-  formComponent: () => <hr />,
 };
 
 export const SpacerFormElement: FormElement = {
@@ -181,7 +178,6 @@ export const SpacerFormElement: FormElement = {
       />
     </PropertiesGroup>
   ),
-  formComponent: () => <div className="h-16" />,
 };
 
 export const DatePickerFormElement: FormElement = {
@@ -252,7 +248,6 @@ export const DatePickerFormElement: FormElement = {
       <RequiredProperty element={element} updateElement={updateElement!} />
     </PropertiesGroup>
   ),
-  formComponent: () => <input type="date" />,
 };
 
 export const SelectFormElement: FormElement = {
@@ -340,7 +335,6 @@ export const SelectFormElement: FormElement = {
       <OptionsProperty element={element} updateElement={updateElement!} minOptions={0} />
     </PropertiesGroup>
   ),
-  formComponent: () => <select />,
 };
 
 export const NumberFieldFormElement: FormElement = {
@@ -419,7 +413,6 @@ export const NumberFieldFormElement: FormElement = {
       <RequiredProperty element={element} updateElement={updateElement!} />
     </PropertiesGroup>
   ),
-  formComponent: () => <input type="number" />,
 };
 
 export const CheckboxFormElement: FormElement = {
@@ -510,7 +503,6 @@ export const CheckboxFormElement: FormElement = {
       <OptionsProperty element={element} updateElement={updateElement!} minOptions={0} />
     </PropertiesGroup>
   ),
-  formComponent: () => <input type="checkbox" />,
 };
 
 export const RadioFormElement: FormElement = {
@@ -592,5 +584,4 @@ export const RadioFormElement: FormElement = {
       <OptionsProperty element={element} updateElement={updateElement!} minOptions={0} />
     </PropertiesGroup>
   ),
-  formComponent: () => <input type="radio" />,
 };

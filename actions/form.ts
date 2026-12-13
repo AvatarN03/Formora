@@ -92,6 +92,17 @@ export async function getForms(userId: string) {
   return prisma.form.findMany({
     where: { userId },
     orderBy: { createdAt: "desc" },
+    select: {
+      id: true,
+      userId: true,
+      name: true,
+      description: true,
+      published: true,
+      visits: true,
+      submissions: true,
+      shareURL: true,
+      createdAt: true,
+    },
   });
 }
 
@@ -143,6 +154,16 @@ export const getFormById = async (id: string) => {
   const formId = parseFormId(id);
   const form = await prisma.form.findUnique({
     where: { id: formId, userId },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      published: true,
+      responsePolicy: true,
+      rateLimitPerHour: true,
+      content: true,
+      publishedContent: true,
+    },
   });
 
   if (!form) {
@@ -200,6 +221,14 @@ export const getFormResponses = async (id: string) => {
 export const getPublishedFormByShareURL = async (shareURL: string) => {
   const form = await prisma.form.findFirst({
     where: { shareURL, published: true },
+    select: {
+      id: true,
+      name: true,
+      description: true,
+      content: true,
+      publishedContent: true,
+      responsePolicy: true,
+    },
   });
 
   if (!form) {

@@ -69,16 +69,24 @@ export default async function FormResponsesPage({
 
   const locationGroups = new Set<string>();
   const allLocationLabels = new Set<string>();
-  const responseRecords = form.formSubmissions.map((submission) => {
+  const responseRecords = form.formSubmissions.map((submission, index) => {
     if (submission.locationLabel) {
       locationGroups.add(submission.locationLabel);
     }
     const locationGroup = submission.locationLabel ?? "Location unavailable";
     allLocationLabels.add(locationGroup);
 
+    const parsed = responses[index] ?? {};
+    const values: Record<string, unknown> = {};
+    for (const column of columns) {
+      if (column.id in parsed && parsed[column.id] !== undefined) {
+        values[column.id] = parsed[column.id];
+      }
+    }
+
     return {
       id: submission.id,
-      content: submission.content,
+      values,
       createdAt: submission.createdAt.toISOString(),
       locationGroup,
     };

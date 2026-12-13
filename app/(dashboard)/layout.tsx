@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 
+import { ClerkProvider } from "@clerk/nextjs";
 import { currentUser } from "@clerk/nextjs/server";
 
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
@@ -20,9 +21,11 @@ export default async function DashboardLayout({
     "User";
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <DashboardHeader name={name} email={user.primaryEmailAddress?.emailAddress} />
-      {children}
-    </div>
+    <ClerkProvider>
+      <div className="min-h-screen bg-background text-foreground">
+        <DashboardHeader name={name} email={user.primaryEmailAddress?.emailAddress} />
+        {children}
+      </div>
+    </ClerkProvider>
   );
 }

@@ -36,7 +36,6 @@ export interface FormItem {
   userId: string;
   name: string;
   description: string;
-  content: string;
   published: boolean;
   visits: number;
   submissions: number;

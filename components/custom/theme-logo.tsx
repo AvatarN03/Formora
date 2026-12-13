@@ -15,5 +15,5 @@ export function ThemeLogo({ className = "size-8" }: { className?: string }) {
     ? "/formora-dark.svg"
     : "/formora-light.svg";
 
-  return <Image src={asset} alt="" width={40} height={40} className={`${className} object-contain`} />;
+  return <Image src={asset} alt="" width={40} height={40} unoptimized className={`${className} object-contain`} />;
 }

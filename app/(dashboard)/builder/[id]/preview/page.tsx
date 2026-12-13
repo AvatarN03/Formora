@@ -58,7 +58,10 @@ export default async function FormPreviewPage({
           </span>
         </div>
 
-        <FormPreview form={form} elements={elements} />
+        <FormPreview
+          form={{ name: form.name, description: form.description }}
+          elements={elements}
+        />
       </div>
     </main>
   );

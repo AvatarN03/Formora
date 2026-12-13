@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { EyeOff, Globe, MoreVertical } from "lucide-react";
 import { DragDropProvider } from "@dnd-kit/react";
 
@@ -26,7 +27,6 @@ import {
   FormElements,
   type FormElementInstance,
 } from "@/components/builder/FormElements";
-import FormPreview from "@/components/builder/FormPreview";
 import {
   UnsavedChangesDialog,
   useUnsavedChangesGuard,
@@ -54,6 +54,20 @@ import type { FormResponsePolicy } from "@/lib/submission-security";
 
 import type { Form } from "@prisma/client";
 
+const FormPreview = dynamic(() => import("@/components/builder/FormPreview"), {
+  loading: () => (
+    <div className="mx-auto w-full max-w-2xl rounded-2xl border border-border/70 bg-card p-6 shadow-xs sm:p-8">
+      <div className="h-7 w-48 animate-pulse rounded-md bg-muted" />
+      <div className="mt-3 h-4 w-72 max-w-full animate-pulse rounded-md bg-muted/70" />
+      <div className="mt-8 space-y-5">
+        <div className="h-10 w-full animate-pulse rounded-lg bg-muted/60" />
+        <div className="h-10 w-full animate-pulse rounded-lg bg-muted/60" />
+        <div className="h-24 w-full animate-pulse rounded-lg bg-muted/50" />
+      </div>
+    </div>
+  ),
+});
+
 function readFormElements(content: string): FormElementInstance[] {
   try {
     const parsed: unknown = JSON.parse(content);
@@ -79,7 +93,19 @@ function readFormElements(content: string): FormElementInstance[] {
   }
 }
 
-const FormBuilder = ({ form }: { form: Form }) => {
+export type FormBuilderData = Pick<
+  Form,
+  | "id"
+  | "name"
+  | "description"
+  | "published"
+  | "responsePolicy"
+  | "rateLimitPerHour"
+  | "content"
+  | "publishedContent"
+>;
+
+const FormBuilder = ({ form }: { form: FormBuilderData }) => {
   const [formName, setFormName] = useState(form.name);
   const [formDescription, setFormDescription] = useState(form.description);
   const [isUnpublishing, setIsUnpublishing] = useState(false);
@@ -105,24 +131,34 @@ const FormBuilder = ({ form }: { form: Form }) => {
   const hasUnsavedChanges = currentContent !== savedContent;
   const hasUnpublishedChanges = isPublished && currentContent !== publishedContent;
 
+  const isSavingRef = useRef(false);
+
   /* ── Save helper (shared by Save button, Ctrl/Cmd+S, and unsaved-changes guard) ── */
   const handleSave = useCallback(async () => {
-    if (isSaving) return;
+    if (isSavingRef.current) return;
+    isSavingRef.current = true;
     setIsSaving(true);
     try {
       await saveFormContent(String(form.id), currentContent);
       setSavedContent(currentContent);
     } finally {
+      isSavingRef.current = false;
       setIsSaving(false);
     }
-  }, [form.id, currentContent, isSaving]);
+  }, [form.id, currentContent]);
+
+  const saveShortcutRef = useRef({ hasUnsavedChanges, handleSave });
+  useEffect(() => {
+    saveShortcutRef.current = { hasUnsavedChanges, handleSave };
+  }, [hasUnsavedChanges, handleSave]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
         event.preventDefault();
-        if (!hasUnsavedChanges || isSaving) return;
-        void handleSave()
+        const { hasUnsavedChanges: dirty, handleSave: save } = saveShortcutRef.current;
+        if (!dirty || isSavingRef.current) return;
+        void save()
           .then(() => {
             toast.add({
               title: "Form saved",
@@ -142,7 +178,7 @@ const FormBuilder = ({ form }: { form: Form }) => {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [hasUnsavedChanges, isSaving, handleSave]);
+  }, []);
 
   /* ── Unsaved changes guard ── */
   const {
