@@ -62,6 +62,15 @@ export const MAX_FORM_ELEMENTS = 200;
 export const MAX_REGEX_PATTERN_LENGTH = 256;
 export const MAX_SUBMISSION_PAYLOAD_LENGTH = 100_000;
 
+export function createUniqueId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  const bytes = new Uint8Array(16);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 const nestedQuantifierPattern =
   /\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)\s*(?:[+*]|\{\s*\d)/;
 
@@ -175,6 +184,22 @@ function validateElementAttributes(type: string, extraAttributes: unknown) {
     }
     if (minDate && maxDate && minDate > maxDate) {
       throw new Error("Minimum date cannot be after maximum date");
+    }
+  }
+
+  if (type === "Select" || type === "Radio" || type === "Checkbox") {
+    const rawOptions = attributes.options;
+    if (rawOptions !== undefined) {
+      if (!Array.isArray(rawOptions) || rawOptions.some((opt) => typeof opt !== "string")) {
+        throw new Error("Field options must be text values");
+      }
+      const trimmed = rawOptions.map((opt) => (opt as string).trim());
+      if (trimmed.some((opt) => !opt)) {
+        throw new Error("Field options cannot be blank");
+      }
+      if (new Set(trimmed).size !== trimmed.length) {
+        throw new Error("Field options must be unique");
+      }
     }
   }
 }

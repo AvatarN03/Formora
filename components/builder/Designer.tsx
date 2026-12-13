@@ -25,6 +25,7 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { createUniqueId } from "@/lib/form-validation";
 import {
   ElementCategories,
   FormElements,
@@ -133,7 +134,7 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
         (!Number.isInteger(insertionIndex) || insertionIndex < 0)
       ) return;
 
-      const newElement = FormElements[elementType].constuct(crypto.randomUUID());
+      const newElement = FormElements[elementType].constuct(createUniqueId());
       onElementsChange((currentElements) => {
         const nextElements = [...currentElements];
         nextElements.splice(
@@ -150,7 +151,7 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
 
   /** Add element to end of canvas (from sidebar click) */
   const appendElement = (type: ElementsType) => {
-    const newElement = FormElements[type].constuct(crypto.randomUUID());
+    const newElement = FormElements[type].constuct(createUniqueId());
     onElementsChange((prev) => [...prev, newElement]);
     setSelectedElementId(newElement.id);
     if (window.innerWidth < 1024) {
@@ -332,9 +333,9 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
                       onDuplicate={() => {
                         const duplicateElement: FormElementInstance = {
                           ...element,
-                          id: crypto.randomUUID(),
+                          id: createUniqueId(),
                           extraAttributes: element.extraAttributes
-                            ? JSON.parse(JSON.stringify(element.extraAttributes))
+                            ? structuredClone(element.extraAttributes)
                             : undefined,
                         };
                         onElementsChange((currentElements) => {

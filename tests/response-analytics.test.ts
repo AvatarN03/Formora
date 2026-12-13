@@ -7,6 +7,7 @@ import {
   getPaginationItems,
   getResponseColumns,
   getResponseInsights,
+  mergeHistoricalResponseColumns,
 } from "../lib/response-analytics.ts";
 
 describe("getResponseInsights", () => {
@@ -56,6 +57,22 @@ describe("getResponseInsights", () => {
     assert.equal(notes.answered, 2);
     assert.equal(notes.answerRate, 67);
     assert.deepEqual(notes.recentSamples, ["Fast and clean", "Great UI"]);
+  });
+
+  it("preserves historical response columns for removed fields", () => {
+    const activeColumns = getResponseColumns(
+      JSON.stringify([
+        { id: "current", type: "TextField", extraAttributes: { label: "Current" } },
+      ]),
+    );
+    const merged = mergeHistoricalResponseColumns(activeColumns, [
+      { current: "Yes", legacy_id: "Old answer" },
+    ]);
+
+    assert.equal(merged.length, 2);
+    assert.equal(merged[0]?.id, "current");
+    assert.equal(merged[1]?.id, "legacy_id");
+    assert.match(merged[1]?.label ?? "", /^Archived field/);
   });
 });
 

@@ -1,7 +1,3 @@
-import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-
-import { buttonVariants } from "@/components/ui/button";
 import { HeroInteractiveCanvas } from "@/components/marketing/hero-interactive-canvas";
 
 export function HeroSection() {

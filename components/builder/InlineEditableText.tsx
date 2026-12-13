@@ -45,7 +45,7 @@ export function InlineEditableText({
   const commit = async () => {
     if (isSaving) return;
     const trimmed = draft.trim();
-    if ((!allowEmpty && !trimmed) || trimmed === value.trim()) {
+    if ((!allowEmpty && !trimmed) || trimmed === value) {
       setDraft(value);
       setIsEditing(false);
       return;

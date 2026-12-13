@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   ArrowDownUp,
   ChevronLeft,
@@ -67,6 +67,29 @@ export type ResponseViewerRecord = {
 };
 
 const PAGE_SIZE = 10;
+const emptySubscribe = () => () => {};
+
+function formatTimestamp(iso: string, useUtc: boolean) {
+  return new Date(iso).toLocaleString(
+    "en-US",
+    useUtc
+      ? {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          timeZone: "UTC",
+        }
+      : {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        },
+  );
+}
 
 function renderAnswerValue(column: ResponseViewerColumn, rawValue: unknown) {
   if (!isAnsweredValue(rawValue)) {
@@ -125,6 +148,7 @@ export default function ResponseViewer({
   submissions: ResponseViewerRecord[];
   locationOptions: string[];
 }) {
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [page, setPage] = useState(1);
   const [searchQuery, setSearchQuery] = useState("");
   const [locationFilter, setLocationFilter] = useState("all");
@@ -323,7 +347,7 @@ export default function ResponseViewer({
                     {String(response.responseNumber).padStart(2, "0")}
                   </TableCell>
                   <TableCell className="text-xs tabular-nums text-muted-foreground">
-                    {new Date(response.createdAt).toLocaleString()}
+                    {formatTimestamp(response.createdAt, !mounted)}
                   </TableCell>
                   <TableCell className="max-w-48 truncate text-xs text-muted-foreground">
                     {response.locationGroup}
@@ -454,7 +478,7 @@ export default function ResponseViewer({
                 </div>
                 <SheetDescription className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                   <span className="tabular-nums">
-                    {new Date(selectedResponse.createdAt).toLocaleString()}
+                    {formatTimestamp(selectedResponse.createdAt, !mounted)}
                   </span>
                   <span>·</span>
                   <span>{selectedResponse.locationGroup}</span>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -141,14 +141,31 @@ export function OptionsProperty({
       ? (rawOptions as string[])
       : ["Option 1", "Option 2"];
 
+  const nextKeyIdRef = useRef(options.length);
+  const [optionKeys, setOptionKeys] = useState<string[]>(() =>
+    options.map((_, idx) => `opt-${idx}`),
+  );
+
   const [newOption, setNewOption] = useState("");
   const trimmedNew = newOption.trim();
   const isDuplicateNew =
     Boolean(trimmedNew) && options.some((opt) => opt.trim() === trimmedNew);
 
+  const trimmedCounts = new Map<string, number>();
+  for (const opt of options) {
+    const t = opt.trim();
+    if (t) trimmedCounts.set(t, (trimmedCounts.get(t) ?? 0) + 1);
+  }
+  const hasBlankOrDuplicateOption = options.some((opt) => {
+    const t = opt.trim();
+    return !t || (trimmedCounts.get(t) ?? 0) > 1;
+  });
+
   const addOption = () => {
     if (!trimmedNew || isDuplicateNew) return;
     const nextOptions = [...options, trimmedNew];
+    nextKeyIdRef.current += 1;
+    setOptionKeys((prev) => [...prev, `opt-new-${nextKeyIdRef.current}`]);
     updateAttributes(element, updateElement, { options: nextOptions });
     setNewOption("");
   };
@@ -156,6 +173,7 @@ export function OptionsProperty({
   const removeOption = (indexToRemove: number) => {
     if (options.length <= minOptions) return;
     const nextOptions = options.filter((_, idx) => idx !== indexToRemove);
+    setOptionKeys((prev) => prev.filter((_, idx) => idx !== indexToRemove));
     updateAttributes(element, updateElement, { options: nextOptions });
   };
 
@@ -179,27 +197,42 @@ export function OptionsProperty({
         </p>
       ) : (
         <div className="space-y-1.5">
-          {options.map((option, index) => (
-            <div key={index} className="flex items-center gap-1.5">
-              <Input
-                value={option}
-                onChange={(e) => updateOptionText(index, e.target.value)}
-                placeholder={`Option ${index + 1}`}
-                className="h-8 rounded-lg border-border/70 bg-background text-xs shadow-2xs"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                disabled={options.length <= minOptions}
-                onClick={() => removeOption(index)}
-                className="size-8 shrink-0 rounded-lg p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"
-                aria-label="Remove option"
-              >
-                <Trash2 className="size-3.5" />
-              </Button>
-            </div>
-          ))}
+          {options.map((option, index) => {
+            const trimmed = option.trim();
+            const isInvalid = !trimmed || (trimmedCounts.get(trimmed) ?? 0) > 1;
+            return (
+              <div key={optionKeys[index] ?? index} className="flex items-center gap-1.5">
+                <Input
+                  value={option}
+                  onChange={(e) => updateOptionText(index, e.target.value)}
+                  onBlur={() => {
+                    if (option !== trimmed && trimmed) {
+                      updateOptionText(index, trimmed);
+                    }
+                  }}
+                  placeholder={`Option ${index + 1}`}
+                  aria-invalid={isInvalid || undefined}
+                  className="h-8 rounded-lg border-border/70 bg-background text-xs shadow-2xs aria-invalid:border-destructive"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={options.length <= minOptions}
+                  onClick={() => removeOption(index)}
+                  className="size-8 shrink-0 rounded-lg p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-40"
+                  aria-label="Remove option"
+                >
+                  <Trash2 className="size-3.5" />
+                </Button>
+              </div>
+            );
+          })}
+          {hasBlankOrDuplicateOption ? (
+            <p className="text-[11px] text-destructive">
+              Options must be non-empty and unique before publishing.
+            </p>
+          ) : null}
         </div>
       )}
 

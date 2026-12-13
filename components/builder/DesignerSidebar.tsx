@@ -122,6 +122,7 @@ const DesignerSidebar = ({
 
           {selectedInstance ? (
             <PropertiesComponent
+              key={selectedInstance.id}
               element={selectedInstance}
               updateElement={onUpdateElement}
             />

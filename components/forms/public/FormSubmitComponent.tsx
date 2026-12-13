@@ -10,19 +10,11 @@ import { ThemeLogo } from "@/components/custom/theme-logo";
 import { FormFieldsRenderer } from "@/components/forms/shared/FormRenderer";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
+  createUniqueId,
   MAX_SUBMISSION_PAYLOAD_LENGTH,
   validateFormSubmissionValues,
 } from "@/lib/form-validation";
 import type { FormResponsePolicy } from "@/lib/response-policies";
-
-function createSubmissionKey(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 interface FormSubmitComponentProps {
   formUrl: string;
@@ -154,7 +146,7 @@ export default function FormSubmitComponent({
     setIsSubmitting(true);
     try {
       const storageKey = `formora:submission-key:${formUrl}`;
-      let submissionKey = createSubmissionKey();
+      let submissionKey = createUniqueId();
 
       if (isRestrictedPolicy) {
         try {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { CalendarDays } from "lucide-react";
 import type { DateRange } from "react-day-picker";
 
@@ -55,10 +55,11 @@ function formatRangeButtonLabel(range: DateRange | undefined) {
   return `${fromStr} – ${toStr}`;
 }
 
-function pickDefaultPreset(dates: Date[]): ActivityPreset {
-  const now = Date.now();
-  const sevenDaysAgo = now - 7 * 86_400_000;
-  const thirtyDaysAgo = now - 30 * 86_400_000;
+const emptySubscribe = () => () => {};
+
+function pickDefaultPreset(dates: Date[], nowTime: number): ActivityPreset {
+  const sevenDaysAgo = nowTime - 7 * 86_400_000;
+  const thirtyDaysAgo = nowTime - 30 * 86_400_000;
 
   if (dates.some((date) => date.getTime() >= sevenDaysAgo)) return "7d";
   if (dates.some((date) => date.getTime() >= thirtyDaysAgo)) return "30d";
@@ -67,22 +68,37 @@ function pickDefaultPreset(dates: Date[]): ActivityPreset {
 
 export default function ActivityTrendChart({
   submissionDates,
+  initialNowIso,
 }: {
   submissionDates: string[];
+  initialNowIso?: string;
 }) {
+  const mounted = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const parsedDates = useMemo(
     () => submissionDates.map((iso) => new Date(iso)),
     [submissionDates],
   );
 
+  const initialNow = useMemo(() => {
+    if (initialNowIso) {
+      const parsed = new Date(initialNowIso);
+      if (!Number.isNaN(parsed.getTime())) return parsed;
+    }
+    const latestTime = parsedDates.reduce(
+      (max, date) => (Number.isNaN(date.getTime()) ? max : Math.max(max, date.getTime())),
+      0,
+    );
+    return latestTime > 0 ? new Date(latestTime) : new Date(0);
+  }, [initialNowIso, parsedDates]);
+
   const [preset, setPreset] = useState<ActivityPreset>(() =>
-    pickDefaultPreset(parsedDates),
+    pickDefaultPreset(parsedDates, initialNow.getTime()),
   );
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [customRange, setCustomRange] = useState<DateRange | undefined>(() => {
-    const end = new Date();
-    const start = new Date();
-    start.setDate(end.getDate() - 29);
+    const end = new Date(initialNow.getTime());
+    const start = new Date(initialNow.getTime());
+    start.setUTCDate(end.getUTCDate() - 29);
     return { from: start, to: end };
   });
 
@@ -92,8 +108,10 @@ export default function ActivityTrendChart({
         preset,
         customFrom: customRange?.from,
         customTo: customRange?.to,
+        now: mounted ? undefined : initialNow,
+        useUtc: !mounted,
       }),
-    [parsedDates, preset, customRange],
+    [parsedDates, preset, customRange, mounted, initialNow],
   );
 
   const maxCount = Math.max(1, ...chart.buckets.map((bucket) => bucket.count));
@@ -173,7 +191,7 @@ export default function ActivityTrendChart({
                     selected={customRange}
                     onSelect={(range) => setCustomRange(range)}
                     defaultMonth={customRange?.to ?? customRange?.from}
-                    disabled={{ after: new Date() }}
+                    disabled={mounted ? { after: new Date() } : undefined}
                     numberOfMonths={1}
                   />
                 </PopoverContent>

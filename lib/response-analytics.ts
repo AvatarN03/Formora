@@ -113,6 +113,47 @@ export function getResponseColumns(content: string): ResponseColumn[] {
   }
 }
 
+export function mergeHistoricalResponseColumns(
+  columns: ResponseColumn[],
+  responses: Array<Record<string, unknown>>,
+  fallbackContent?: string | null,
+): ResponseColumn[] {
+  const merged = [...columns];
+  const knownIds = new Set(columns.map((column) => column.id));
+  const fallbackById = new Map(
+    fallbackContent
+      ? getResponseColumns(fallbackContent).map((column) => [column.id, column])
+      : [],
+  );
+
+  for (const response of responses) {
+    for (const [key, value] of Object.entries(response)) {
+      if (knownIds.has(key) || !isAnsweredValue(value)) continue;
+      knownIds.add(key);
+
+      const fallbackColumn = fallbackById.get(key);
+      if (fallbackColumn) {
+        merged.push({
+          ...fallbackColumn,
+          label: `${fallbackColumn.label} (Archived)`,
+        });
+      } else {
+        merged.push({
+          id: key,
+          label: `Archived field (${key.slice(0, 6)})`,
+          type:
+            Array.isArray(value) || typeof value === "boolean"
+              ? "Checkbox"
+              : "TextField",
+          options: [],
+        });
+      }
+    }
+  }
+
+  return merged;
+}
+
 export function parseResponse(content: string): Record<string, unknown> {
   try {
     const parsed: unknown = JSON.parse(content);

@@ -6,6 +6,7 @@ import { createExcelWorkbook, escapeCsv } from "@/lib/export-utils";
 import {
   formatResponseValue,
   getResponseColumns,
+  mergeHistoricalResponseColumns,
   parseResponse,
 } from "@/lib/response-analytics";
 
@@ -41,15 +42,21 @@ export async function GET(
     return new NextResponse("Form not found", { status: 404 });
   }
 
-  const columns = getResponseColumns(form.publishedContent ?? form.content);
+  const baseColumns = getResponseColumns(form.publishedContent ?? form.content);
+  const parsedSubmissions = form.formSubmissions.map((submission) => ({
+    createdAt: submission.createdAt,
+    response: parseResponse(submission.content),
+  }));
+  const columns = mergeHistoricalResponseColumns(
+    baseColumns,
+    parsedSubmissions.map((item) => item.response),
+    form.content,
+  );
   const header = ["Submitted at", ...columns.map((column) => column.label)];
-  const rows = form.formSubmissions.map((submission) => {
-    const response = parseResponse(submission.content);
-    return [
-      submission.createdAt.toISOString(),
-      ...columns.map((column) => formatResponseValue(response[column.id], "")),
-    ];
-  });
+  const rows = parsedSubmissions.map(({ createdAt, response }) => [
+    createdAt.toISOString(),
+    ...columns.map((column) => formatResponseValue(response[column.id], "")),
+  ]);
   const filenameBase =
     form.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "form";
   const format = new URL(request.url).searchParams.get("format");

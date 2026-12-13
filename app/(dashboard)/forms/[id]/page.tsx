@@ -8,6 +8,7 @@ import { computeFormRates } from "@/lib/form-metrics";
 import {
   getResponseColumns,
   getResponseInsights,
+  mergeHistoricalResponseColumns,
   parseResponse,
 } from "@/lib/response-analytics";
 import { buttonVariants } from "@/components/ui/button";
@@ -53,10 +54,11 @@ export default async function FormResponsesPage({
     throw error;
   }
 
-  const columns = getResponseColumns(form.content);
+  const baseColumns = getResponseColumns(form.content);
   const responses = form.formSubmissions.map((submission) =>
     parseResponse(submission.content),
   );
+  const columns = mergeHistoricalResponseColumns(baseColumns, responses);
   const insights = getResponseInsights(columns, responses);
 
   const totalSubmissions = form.formSubmissions.length;
@@ -93,6 +95,7 @@ export default async function FormResponsesPage({
   });
   const locationOptions = [...allLocationLabels].sort((a, b) => a.localeCompare(b));
   const submissionDates = responseRecords.map((record) => record.createdAt);
+  const initialNowIso = new Date().toISOString();
   const latestSubmission = form.formSubmissions[0]?.createdAt ?? null;
   const policyLabel = POLICY_LABELS[form.responsePolicy ?? "ONE_PER_BROWSER"];
   const initialTab = parseTabParam(tab);
@@ -158,7 +161,10 @@ export default async function FormResponsesPage({
       </div>
 
       {totalSubmissions > 0 ? (
-        <ActivityTrendChart submissionDates={submissionDates} />
+        <ActivityTrendChart
+          submissionDates={submissionDates}
+          initialNowIso={initialNowIso}
+        />
       ) : (
         <div className="rounded-2xl border border-border/60 bg-card/60 px-6 py-16 text-center shadow-xs">
           <Inbox className="mx-auto size-8 text-muted-foreground" />

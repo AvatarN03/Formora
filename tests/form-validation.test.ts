@@ -47,6 +47,16 @@ describe("validateContent", () => {
       { id: "d1", type: "DatePicker", extraAttributes: { minDate: "2026-12-31", maxDate: "2026-01-01" } },
     ]);
     assert.throws(() => validateContent(badDates, true), /Minimum date/);
+
+    const dupOptions = JSON.stringify([
+      { id: "s1", type: "Select", extraAttributes: { options: ["Yes", " Yes "] } },
+    ]);
+    assert.throws(() => validateContent(dupOptions, true), /must be unique/);
+
+    const blankOption = JSON.stringify([
+      { id: "r1", type: "Radio", extraAttributes: { options: ["Yes", "   "] } },
+    ]);
+    assert.throws(() => validateContent(blankOption, true), /cannot be blank/);
   });
 });
 
