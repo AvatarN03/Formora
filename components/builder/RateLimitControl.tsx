@@ -31,7 +31,13 @@ export default function RateLimitControl({
   lockedByIpPolicy?: boolean;
 }) {
   const [rateLimit, setRateLimit] = useState(initialRateLimit);
+  const [prevInitialRateLimit, setPrevInitialRateLimit] = useState(initialRateLimit);
   const [isSaving, setIsSaving] = useState(false);
+
+  if (initialRateLimit !== prevInitialRateLimit) {
+    setPrevInitialRateLimit(initialRateLimit);
+    setRateLimit(initialRateLimit);
+  }
 
   const updateLimit = async (value: string) => {
     const nextLimit = Number(value);

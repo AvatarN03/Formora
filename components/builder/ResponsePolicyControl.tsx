@@ -42,7 +42,13 @@ export default function ResponsePolicyControl({
   onPolicyChange?: (policy: FormResponsePolicy) => void;
 }) {
   const [policy, setPolicy] = useState<FormResponsePolicy>(initialPolicy);
+  const [prevInitialPolicy, setPrevInitialPolicy] = useState(initialPolicy);
   const [isSaving, setIsSaving] = useState(false);
+
+  if (initialPolicy !== prevInitialPolicy) {
+    setPrevInitialPolicy(initialPolicy);
+    setPolicy(initialPolicy);
+  }
 
   const updatePolicy = async (nextPolicy: FormResponsePolicy) => {
     const previousPolicy = policy;

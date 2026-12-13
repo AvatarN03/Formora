@@ -104,6 +104,51 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
   const hasUnsavedChanges = currentContent !== savedContent;
   const hasUnpublishedChanges = isPublished && currentContent !== publishedContent;
 
+  const [syncedForm, setSyncedForm] = useState({
+    name: form.name,
+    description: form.description,
+    published: form.published,
+    responsePolicy: form.responsePolicy,
+    content: form.content,
+    publishedContent: form.publishedContent,
+  });
+
+  if (
+    syncedForm.name !== form.name ||
+    syncedForm.description !== form.description ||
+    syncedForm.published !== form.published ||
+    syncedForm.responsePolicy !== form.responsePolicy ||
+    syncedForm.content !== form.content ||
+    syncedForm.publishedContent !== form.publishedContent
+  ) {
+    setSyncedForm({
+      name: form.name,
+      description: form.description,
+      published: form.published,
+      responsePolicy: form.responsePolicy,
+      content: form.content,
+      publishedContent: form.publishedContent,
+    });
+    if (syncedForm.name !== form.name) setFormName(form.name);
+    if (syncedForm.description !== form.description) {
+      setFormDescription(form.description);
+    }
+    if (syncedForm.published !== form.published) setIsPublished(form.published);
+    if (syncedForm.responsePolicy !== form.responsePolicy) {
+      setResponsePolicy(form.responsePolicy ?? "ONE_PER_BROWSER");
+    }
+    if (
+      syncedForm.publishedContent !== form.publishedContent ||
+      syncedForm.content !== form.content
+    ) {
+      setPublishedContent(form.publishedContent ?? form.content);
+    }
+    if (syncedForm.content !== form.content && currentContent === savedContent) {
+      setSavedContent(form.content);
+      setElements(parseFormElements(form.content));
+    }
+  }
+
   const isSavingRef = useRef(false);
 
   /* ── Save helper (shared by Save button, Ctrl/Cmd+S, and unsaved-changes guard) ── */

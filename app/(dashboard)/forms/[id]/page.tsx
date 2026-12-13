@@ -124,6 +124,7 @@ export default async function FormResponsesPage({
                     month: "short",
                     day: "numeric",
                     year: "numeric",
+                    timeZone: "UTC",
                   })}`
                 : "Awaiting first submission"}
           </p>
