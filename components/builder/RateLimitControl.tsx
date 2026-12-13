@@ -24,9 +24,11 @@ const options = [0, 1, 5, 10, 25, 50];
 export default function RateLimitControl({
   formId,
   initialRateLimit,
+  lockedByIpPolicy = false,
 }: {
   formId: string;
   initialRateLimit: number;
+  lockedByIpPolicy?: boolean;
 }) {
   const [rateLimit, setRateLimit] = useState(initialRateLimit);
   const [isSaving, setIsSaving] = useState(false);
@@ -66,7 +68,7 @@ export default function RateLimitControl({
           <Select
             value={String(rateLimit)}
             onValueChange={(value) => value && void updateLimit(value)}
-            disabled={isSaving}
+            disabled={isSaving || lockedByIpPolicy}
           >
             <SelectTrigger
               size="sm"
@@ -76,7 +78,11 @@ export default function RateLimitControl({
               <span className="flex min-w-0 items-center gap-1.5">
                 <Gauge className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <SelectValue>
-                  {rateLimit === 0 ? "Network limit off" : `${rateLimit} per network / hour`}
+                  {lockedByIpPolicy
+                    ? "1 per IP (strict)"
+                    : rateLimit === 0
+                      ? "Network limit off"
+                      : `${rateLimit} per network / hour`}
                 </SelectValue>
               </span>
             </SelectTrigger>
@@ -90,7 +96,9 @@ export default function RateLimitControl({
           </Select>
         </TooltipTrigger>
         <TooltipContent side="bottom">
-          Network rate limit — cap submissions from the same network per hour.
+          {lockedByIpPolicy
+            ? "Strict IP mode is active — each IP address is limited to one response total."
+            : "Network rate limit — cap submissions from the same network per hour."}
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

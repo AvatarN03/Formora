@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 
 import { updateFormResponsePolicy } from "@/actions/form";
+import type { FormResponsePolicy } from "@/lib/submission-security";
 import {
   Select,
   SelectContent,
@@ -19,35 +20,46 @@ import {
 } from "@/components/ui/tooltip";
 import { toast } from "@/components/ui/toast";
 
-type ResponsePolicy = "UNLIMITED" | "ONE_PER_BROWSER";
+const POLICY_LABELS: Record<FormResponsePolicy, string> = {
+  ONE_PER_BROWSER: "One per browser",
+  ONE_PER_IP: "One per IP",
+  UNLIMITED: "Unlimited responses",
+};
+
+const POLICY_DESCRIPTIONS: Record<FormResponsePolicy, string> = {
+  ONE_PER_BROWSER: "Each browser can submit this form once.",
+  ONE_PER_IP: "Each IP address and browser can submit this form once.",
+  UNLIMITED: "This form accepts multiple responses.",
+};
 
 export default function ResponsePolicyControl({
   formId,
   initialPolicy,
+  onPolicyChange,
 }: {
   formId: string;
-  initialPolicy: ResponsePolicy;
+  initialPolicy: FormResponsePolicy;
+  onPolicyChange?: (policy: FormResponsePolicy) => void;
 }) {
-  const [policy, setPolicy] = useState<ResponsePolicy>(initialPolicy);
+  const [policy, setPolicy] = useState<FormResponsePolicy>(initialPolicy);
   const [isSaving, setIsSaving] = useState(false);
 
-  const updatePolicy = async (nextPolicy: ResponsePolicy) => {
+  const updatePolicy = async (nextPolicy: FormResponsePolicy) => {
     const previousPolicy = policy;
     setPolicy(nextPolicy);
+    onPolicyChange?.(nextPolicy);
     setIsSaving(true);
 
     try {
       await updateFormResponsePolicy(formId, nextPolicy);
       toast.add({
         title: "Response settings updated",
-        description:
-          nextPolicy === "ONE_PER_BROWSER"
-            ? "Each browser can submit this form once."
-            : "This form accepts multiple responses.",
+        description: POLICY_DESCRIPTIONS[nextPolicy],
         type: "success",
       });
     } catch {
       setPolicy(previousPolicy);
+      onPolicyChange?.(previousPolicy);
       toast.add({
         title: "Unable to update response settings",
         description: "Please try again.",
@@ -64,7 +76,7 @@ export default function ResponsePolicyControl({
         <TooltipTrigger render={<div className="flex w-full min-w-0 sm:w-auto" />}>
           <Select
             value={policy}
-            onValueChange={(value) => void updatePolicy(value as ResponsePolicy)}
+            onValueChange={(value) => void updatePolicy(value as FormResponsePolicy)}
             disabled={isSaving}
           >
             <SelectTrigger
@@ -74,19 +86,18 @@ export default function ResponsePolicyControl({
             >
               <span className="flex min-w-0 items-center gap-1.5">
                 <ShieldCheck className="size-3.5 shrink-0" aria-hidden="true" />
-                <SelectValue>
-                  {policy === "ONE_PER_BROWSER" ? "One per browser" : "Unlimited responses"}
-                </SelectValue>
+                <SelectValue>{POLICY_LABELS[policy]}</SelectValue>
               </span>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="ONE_PER_BROWSER">One per browser</SelectItem>
+              <SelectItem value="ONE_PER_IP">One per IP</SelectItem>
               <SelectItem value="UNLIMITED">Unlimited responses</SelectItem>
             </SelectContent>
           </Select>
         </TooltipTrigger>
         <TooltipContent side="bottom">
-          Response access — allow one submission per browser or unlimited responses.
+          Response access — allow one per browser, strict one per IP, or unlimited responses.
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

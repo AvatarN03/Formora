@@ -9,12 +9,13 @@ import { ThemeToggle } from "@/components/custom/theme-toggle";
 import { ThemeLogo } from "@/components/custom/theme-logo";
 import { FormFieldsRenderer } from "@/components/forms/shared/FormRenderer";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import type { FormResponsePolicy } from "@/lib/submission-security";
 
 interface FormSubmitComponentProps {
   formUrl: string;
   name: string;
   description: string;
-  responsePolicy: "UNLIMITED" | "ONE_PER_BROWSER";
+  responsePolicy: FormResponsePolicy;
   content: FormElementInstance[];
 }
 
@@ -58,14 +59,19 @@ export default function FormSubmitComponent({
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const isRestrictedPolicy =
+    responsePolicy === "ONE_PER_BROWSER" || responsePolicy === "ONE_PER_IP";
   const [isCheckingSubmission, setIsCheckingSubmission] = useState(
-    responsePolicy === "ONE_PER_BROWSER",
+    isRestrictedPolicy,
   );
   const [submitted, setSubmitted] = useState(false);
   const [wasAlreadySubmitted, setWasAlreadySubmitted] = useState(false);
+  const [duplicateReason, setDuplicateReason] = useState<"browser" | "ip">(
+    responsePolicy === "ONE_PER_IP" ? "ip" : "browser",
+  );
 
   useEffect(() => {
-    if (responsePolicy !== "ONE_PER_BROWSER") {
+    if (!isRestrictedPolicy) {
       return;
     }
 
@@ -76,7 +82,7 @@ export default function FormSubmitComponent({
     try {
       hasLocalMarker = Boolean(window.localStorage.getItem(storageKey));
     } catch {
-      // The server-side signed cookie check still works when storage is blocked.
+      // The server-side signed cookie / IP check still works when storage is blocked.
     }
 
     void getSubmissionStatus(formUrl)
@@ -84,6 +90,9 @@ export default function FormSubmitComponent({
         if (!active) return;
         if (result.alreadySubmitted || hasLocalMarker) {
           setWasAlreadySubmitted(true);
+          setDuplicateReason(
+            result.reason ?? (responsePolicy === "ONE_PER_IP" ? "ip" : "browser"),
+          );
           setSubmitted(true);
         }
       })
@@ -97,7 +106,7 @@ export default function FormSubmitComponent({
     return () => {
       active = false;
     };
-  }, [formUrl, responsePolicy]);
+  }, [formUrl, isRestrictedPolicy, responsePolicy]);
 
   const handleInputChange = (elementId: string, value: unknown) => {
     setSubmitError(null);
@@ -209,7 +218,7 @@ export default function FormSubmitComponent({
       const storageKey = `formora:submission-key:${formUrl}`;
       let submissionKey = crypto.randomUUID();
 
-      if (responsePolicy === "ONE_PER_BROWSER") {
+      if (isRestrictedPolicy) {
         try {
           const storedKey = window.localStorage.getItem(storageKey);
           if (storedKey) submissionKey = storedKey;
@@ -224,7 +233,7 @@ export default function FormSubmitComponent({
         JSON.stringify(formValues),
         submissionKey,
       );
-      if (responsePolicy === "ONE_PER_BROWSER") {
+      if (isRestrictedPolicy) {
         try {
           window.localStorage.setItem(storageKey, submissionKey);
         } catch {
@@ -232,6 +241,11 @@ export default function FormSubmitComponent({
         }
       }
       setWasAlreadySubmitted(result.duplicate);
+      if (result.duplicate) {
+        setDuplicateReason(
+          result.reason ?? (responsePolicy === "ONE_PER_IP" ? "ip" : "browser"),
+        );
+      }
       setSubmitted(true);
     } catch (error) {
       setSubmitError(
@@ -256,7 +270,9 @@ export default function FormSubmitComponent({
           </h2>
           <p className="mt-2 max-w-sm text-sm text-muted-foreground">
             {wasAlreadySubmitted
-              ? "This form response was already received from this browser."
+              ? duplicateReason === "ip"
+                ? "A response has already been recorded from this network or IP address."
+                : "This form response was already received from this browser."
               : <>Thank you for your response! Your answers for <span className="font-semibold text-foreground">{name}</span> have been recorded.</>}
           </p>
         </div>
@@ -265,7 +281,7 @@ export default function FormSubmitComponent({
     );
   }
 
-  if (responsePolicy === "ONE_PER_BROWSER" && isCheckingSubmission) {
+  if (isRestrictedPolicy && isCheckingSubmission) {
     return (
       <div className="mx-auto w-full max-w-xl">
         <div className="rounded-2xl border border-border/70 bg-card p-8 text-center shadow-xs sm:p-12">

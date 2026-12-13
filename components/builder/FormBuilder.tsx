@@ -50,6 +50,7 @@ import { ThemeLogo } from "@/components/custom/theme-logo";
 import { ThemeToggle } from "@/components/custom/theme-toggle";
 
 import { FORM_DESCRIPTION_MAX_LENGTH } from "@/schemas/form";
+import type { FormResponsePolicy } from "@/lib/submission-security";
 
 import type { Form } from "@prisma/client";
 
@@ -85,6 +86,9 @@ const FormBuilder = ({ form }: { form: Form }) => {
   const [isSaving, setIsSaving] = useState(false);
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isPublished, setIsPublished] = useState(form.published);
+  const [responsePolicy, setResponsePolicy] = useState<FormResponsePolicy>(
+    form.responsePolicy ?? "ONE_PER_BROWSER",
+  );
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
 
@@ -390,11 +394,13 @@ const FormBuilder = ({ form }: { form: Form }) => {
                 <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:gap-0">
                   <ResponsePolicyControl
                     formId={String(form.id)}
-                    initialPolicy={form.responsePolicy ?? "ONE_PER_BROWSER"}
+                    initialPolicy={responsePolicy}
+                    onPolicyChange={setResponsePolicy}
                   />
                   <RateLimitControl
                     formId={String(form.id)}
                     initialRateLimit={form.rateLimitPerHour}
+                    lockedByIpPolicy={responsePolicy === "ONE_PER_IP"}
                   />
                 </div>
               </div>

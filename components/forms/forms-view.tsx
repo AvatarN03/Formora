@@ -19,16 +19,17 @@ import {
 } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import {
   Empty,
   EmptyContent,
@@ -63,6 +64,7 @@ export function FormsView({ forms }: FormsViewProps) {
   const [activeTab, setActiveTab] = useState<"all" | "published" | "draft">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [formToDelete, setFormToDelete] = useState<FormItem | null>(null);
+  const [deleteConfirmName, setDeleteConfirmName] = useState("");
   const [busyFormId, setBusyFormId] = useState<number | null>(null);
   const { copiedKey, copyShareUrl } = useCopyPublicLink();
 
@@ -118,8 +120,23 @@ export function FormsView({ forms }: FormsViewProps) {
       errorTitle: "Unable to unpublish form",
     });
 
+  const openDeleteDialog = (form: FormItem) => {
+    setDeleteConfirmName("");
+    setFormToDelete(form);
+  };
+
+  const closeDeleteDialog = () => {
+    if (busyFormId !== null) return;
+    setFormToDelete(null);
+    setDeleteConfirmName("");
+  };
+
+  const canConfirmDelete = Boolean(
+    formToDelete && deleteConfirmName === formToDelete.name,
+  );
+
   const handleDelete = () => {
-    if (!formToDelete) return;
+    if (!formToDelete || deleteConfirmName !== formToDelete.name) return;
     const target = formToDelete;
     return runFormMutation(
       target.id,
@@ -129,7 +146,10 @@ export function FormsView({ forms }: FormsViewProps) {
         successDescription: `"${target.name}" and its responses have been removed.`,
         errorTitle: "Unable to delete form",
       },
-      () => setFormToDelete(null),
+      () => {
+        setFormToDelete(null);
+        setDeleteConfirmName("");
+      },
     );
   };
 
@@ -286,7 +306,7 @@ export function FormsView({ forms }: FormsViewProps) {
                             onCopyLink={handleCopyLink}
                             onDuplicate={(target) => void handleDuplicate(target)}
                             onUnpublish={(target) => void handleUnpublish(target)}
-                            onRequestDelete={setFormToDelete}
+                            onRequestDelete={openDeleteDialog}
                           />
                         </TableCell>
                       </TableRow>
@@ -324,7 +344,7 @@ export function FormsView({ forms }: FormsViewProps) {
                           onCopyLink={handleCopyLink}
                           onDuplicate={(target) => void handleDuplicate(target)}
                           onUnpublish={(target) => void handleUnpublish(target)}
-                          onRequestDelete={setFormToDelete}
+                          onRequestDelete={openDeleteDialog}
                         />
                       </div>
                     </div>
@@ -353,32 +373,72 @@ export function FormsView({ forms }: FormsViewProps) {
           </>
         )}
 
-        <AlertDialog
+        <Dialog
           open={Boolean(formToDelete)}
           onOpenChange={(open) => {
-            if (!open && busyFormId === null) setFormToDelete(null);
+            if (!open) closeDeleteDialog();
           }}
         >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Delete &ldquo;{formToDelete?.name}&rdquo;?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This will permanently delete the form and all of its collected responses. This
-                action cannot be undone.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={busyFormId !== null}>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                variant="destructive"
-                onClick={() => void handleDelete()}
-                disabled={busyFormId !== null}
-              >
-                {busyFormId !== null ? "Deleting..." : "Delete form"}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+          <DialogContent
+            showCloseButton={busyFormId === null}
+            className="sm:max-w-md"
+          >
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (canConfirmDelete && busyFormId === null) {
+                  void handleDelete();
+                }
+              }}
+              className="grid gap-6"
+            >
+              <DialogHeader>
+                <DialogTitle>Delete &ldquo;{formToDelete?.name}&rdquo;?</DialogTitle>
+                <DialogDescription>
+                  This will permanently delete the form and all of its collected responses. This
+                  action cannot be undone.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-2 text-left">
+                <Label
+                  htmlFor="delete-form-confirm-input"
+                  className="block text-xs leading-relaxed text-muted-foreground"
+                >
+                  Type{" "}
+                  <span className="font-semibold text-foreground select-all">
+                    {formToDelete?.name}
+                  </span>{" "}
+                  to confirm
+                </Label>
+                <Input
+                  id="delete-form-confirm-input"
+                  value={deleteConfirmName}
+                  onChange={(event) => setDeleteConfirmName(event.target.value)}
+                  placeholder={formToDelete?.name ?? "Form name"}
+                  autoComplete="off"
+                  autoFocus
+                  disabled={busyFormId !== null}
+                />
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={closeDeleteDialog}
+                  disabled={busyFormId !== null}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={!canConfirmDelete || busyFormId !== null}
+                >
+                  {busyFormId !== null ? "Deleting..." : "Delete form"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
       </div>
     </TooltipProvider>
   );

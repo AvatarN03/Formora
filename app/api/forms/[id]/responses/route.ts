@@ -3,74 +3,11 @@ import { NextResponse } from "next/server";
 
 import prisma from "@/lib/prisma";
 import { createExcelWorkbook, escapeCsv } from "@/lib/export-utils";
-
-type ResponseColumn = {
-  id: string;
-  label: string;
-};
-
-const RESPONSE_TYPES = new Set([
-  "TextField",
-  "TextArea",
-  "EmailField",
-  "PhoneField",
-  "URLField",
-  "RatingField",
-  "NumberField",
-  "DatePicker",
-  "Select",
-  "Checkbox",
-  "Radio",
-]);
-
-function getResponseColumns(content: string): ResponseColumn[] {
-  try {
-    const parsed: unknown = JSON.parse(content);
-    if (!Array.isArray(parsed)) return [];
-
-    return parsed.flatMap((element) => {
-      if (!element || typeof element !== "object") return [];
-      const item = element as {
-        id?: unknown;
-        type?: unknown;
-        extraAttributes?: Record<string, unknown>;
-      };
-
-      if (
-        typeof item.id !== "string" ||
-        !RESPONSE_TYPES.has(String(item.type))
-      ) {
-        return [];
-      }
-
-      const label = item.extraAttributes?.label;
-      return [{
-        id: item.id,
-        label: typeof label === "string" && label.trim() ? label : "Untitled field",
-      }];
-    });
-  } catch {
-    return [];
-  }
-}
-
-function parseResponse(content: string): Record<string, unknown> {
-  try {
-    const parsed: unknown = JSON.parse(content);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
-function formatValue(value: unknown) {
-  if (Array.isArray(value)) return value.join(", ");
-  if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (value === null || value === undefined) return "";
-  return String(value);
-}
+import {
+  formatResponseValue,
+  getResponseColumns,
+  parseResponse,
+} from "@/lib/response-analytics";
 
 export async function GET(
   request: Request,
@@ -110,7 +47,7 @@ export async function GET(
     const response = parseResponse(submission.content);
     return [
       submission.createdAt.toISOString(),
-      ...columns.map((column) => formatValue(response[column.id])),
+      ...columns.map((column) => formatResponseValue(response[column.id], "")),
     ];
   });
   const filenameBase =

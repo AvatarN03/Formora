@@ -25,7 +25,7 @@ export function DashboardHeader({ name, email }: DashboardHeaderProps) {
     <header className="sticky top-0 z-40 border-b border-border bg-background/88 backdrop-blur-[14px]">
       <div className="mx-auto flex min-h-16 max-w-[96rem] items-center justify-between px-5 py-3 sm:px-6 lg:px-10">
         <div className="flex items-center gap-4">
-          <Link href="/" className="flex items-center gap-3">
+          <Link href="/console" aria-label="Go to console" className="flex items-center gap-3">
             <span className="relative flex size-8 items-center justify-center">
               <ThemeLogo />
             </span>

@@ -4,12 +4,18 @@ import { auth } from "@clerk/nextjs/server";
 import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createHash, createHmac, randomBytes } from "node:crypto";
-import { isIP } from "node:net";
 import { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
 import { computeFormRates } from "@/lib/form-metrics";
 import { validateContent, validateSubmission } from "@/lib/form-validation";
+import {
+  getClientIp,
+  hashIpAddress,
+  isPublicIp,
+  RESPONSE_POLICIES,
+  type FormResponsePolicy,
+} from "@/lib/submission-security";
 import {
   FORM_DESCRIPTION_MAX_LENGTH,
   formDescriptionSchema,
@@ -159,12 +165,15 @@ export const getFormResponses = async (id: string) => {
     select: {
       id: true,
       name: true,
+      description: true,
       content: true,
       publishedContent: true,
       visits: true,
       submissions: true,
       shareURL: true,
       published: true,
+      responsePolicy: true,
+      rateLimitPerHour: true,
       formSubmissions: {
         orderBy: { createdAt: "desc" },
         select: {
@@ -366,7 +375,7 @@ export const duplicateForm = async (id: string) => {
 
 export const updateFormResponsePolicy = async (
   id: string,
-  responsePolicy: "UNLIMITED" | "ONE_PER_BROWSER",
+  responsePolicy: FormResponsePolicy,
 ) => {
   const { userId } = await auth();
 
@@ -374,7 +383,7 @@ export const updateFormResponsePolicy = async (
     throw new Error("Unauthorized");
   }
 
-  if (responsePolicy !== "UNLIMITED" && responsePolicy !== "ONE_PER_BROWSER") {
+  if (!RESPONSE_POLICIES.includes(responsePolicy)) {
     throw new Error("Invalid response policy");
   }
 
@@ -495,55 +504,7 @@ function getClientIpHash(requestHeaders: Headers) {
   const ip = getClientIp(requestHeaders);
   if (!ip) return null;
 
-  return createHmac("sha256", getBrowserTokenSecret())
-    .update(`formora-ip:${ip}`)
-    .digest("hex");
-}
-
-function getClientIp(requestHeaders: Headers) {
-  const platformIp =
-    requestHeaders.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
-    requestHeaders.get("cf-connecting-ip")?.trim() ||
-    requestHeaders.get("x-real-ip")?.trim();
-
-  if (platformIp) return platformIp;
-  if (process.env.TRUST_PROXY_IP_HEADERS === "false") return null;
-
-  const forwardedFor = requestHeaders.get("x-forwarded-for");
-  return forwardedFor?.split(",")[0]?.trim() || null;
-}
-
-function isPublicIp(ip: string) {
-  const normalized = ip.trim().replace(/^\[|\]$/g, "").toLowerCase();
-  if (!isIP(normalized)) return false;
-
-  if (normalized.startsWith("::ffff:") && normalized.includes(".")) {
-    return isPublicIp(normalized.slice("::ffff:".length));
-  }
-
-  if (normalized.includes(".")) {
-    const octets = normalized.split(".").map(Number);
-    const [first, second] = octets;
-    return !(
-      first === 0 ||
-      first === 10 ||
-      first === 127 ||
-      (first === 169 && second === 254) ||
-      (first === 172 && second >= 16 && second <= 31) ||
-      (first === 192 && second === 168)
-    );
-  }
-
-  return !(
-    normalized === "::1" ||
-    normalized === "::" ||
-    normalized.startsWith("fc") ||
-    normalized.startsWith("fd") ||
-    normalized.startsWith("fe8") ||
-    normalized.startsWith("fe9") ||
-    normalized.startsWith("fea") ||
-    normalized.startsWith("feb")
-  );
+  return hashIpAddress(ip, getBrowserTokenSecret());
 }
 
 function cleanLocationPart(value: unknown) {
@@ -642,37 +603,60 @@ function readOrCreateBrowserToken(cookieStore: Awaited<ReturnType<typeof cookies
   return token;
 }
 
-export const getSubmissionStatus = async (shareURL: string) => {
+export const getSubmissionStatus = async (
+  shareURL: string,
+): Promise<{ alreadySubmitted: boolean; reason?: "browser" | "ip" }> => {
   validateShareURL(shareURL);
-  const cookieStore = await cookies();
-  const browserToken = readSignedBrowserToken(cookieStore);
-  if (!browserToken) return { alreadySubmitted: false };
 
   const form = await prisma.form.findFirst({
     where: { shareURL, published: true },
     select: { id: true, responsePolicy: true },
   });
 
-  if (!form || form.responsePolicy !== "ONE_PER_BROWSER") {
+  if (!form || form.responsePolicy === "UNLIMITED") {
     return { alreadySubmitted: false };
   }
 
-  const existing = await prisma.formSubmission.findFirst({
+  const cookieStore = await cookies();
+  const browserToken = readSignedBrowserToken(cookieStore);
+  const browserTokenHash = browserToken ? hashSubmissionKey(browserToken) : null;
+
+  if (form.responsePolicy === "ONE_PER_IP") {
+    const ipHash = getClientIpHash(await headers());
+
+    if (ipHash) {
+      const existingByIp = await prisma.formSubmission.findFirst({
+        where: { formId: form.id, ipHash },
+        select: { id: true },
+      });
+      if (existingByIp) {
+        return { alreadySubmitted: true, reason: "ip" };
+      }
+    }
+  }
+
+  if (!browserTokenHash) {
+    return { alreadySubmitted: false };
+  }
+
+  const existingByBrowser = await prisma.formSubmission.findFirst({
     where: {
       formId: form.id,
-      browserTokenHash: hashSubmissionKey(browserToken),
+      browserTokenHash,
     },
     select: { id: true },
   });
 
-  return { alreadySubmitted: Boolean(existing) };
+  return existingByBrowser
+    ? { alreadySubmitted: true, reason: "browser" }
+    : { alreadySubmitted: false };
 };
 
 export const submitForm = async (
   shareURL: string,
   content: string,
   submissionKey: string,
-) => {
+): Promise<{ duplicate: boolean; reason?: "browser" | "ip"; submissionId?: number }> => {
   validateShareURL(shareURL);
 
   if (
@@ -710,32 +694,64 @@ export const submitForm = async (
     select: { id: true },
   });
   if (existingSubmission) {
-    return { duplicate: true };
+    return {
+      duplicate: true,
+      reason: form.responsePolicy === "ONE_PER_IP" ? "ip" : "browser",
+    };
   }
 
-  if (ipHash && form.rateLimitPerHour > 0) {
-    const windowStart = new Date(Date.now() - 60 * 60 * 1000);
-    const recentSubmissions = await prisma.formSubmission.count({
-      where: {
-        formId: form.id,
-        ipHash,
-        createdAt: { gte: windowStart },
-      },
-    });
-
-    if (recentSubmissions >= form.rateLimitPerHour) {
-      throw new Error("This form has reached its hourly response limit for your network. Please try again later.");
-    }
-  }
-
+  const isRestrictedPolicy =
+    form.responsePolicy === "ONE_PER_BROWSER" || form.responsePolicy === "ONE_PER_IP";
   const cookieStore = await cookies();
-  const browserTokenHash =
-    form.responsePolicy === "ONE_PER_BROWSER"
-      ? hashSubmissionKey(readOrCreateBrowserToken(cookieStore))
-      : null;
+  const browserTokenHash = isRestrictedPolicy
+    ? hashSubmissionKey(readOrCreateBrowserToken(cookieStore))
+    : null;
 
   try {
     const result = await prisma.$transaction(async (tx) => {
+      // Serialize concurrent submissions from the same IP so strict IP limits
+      // and hourly rate limits cannot be bypassed by parallel requests.
+      if (ipHash && (form.responsePolicy === "ONE_PER_IP" || form.rateLimitPerHour > 0)) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${form.id}::int4, hashtext(${ipHash}))`;
+      }
+
+      if (form.responsePolicy === "ONE_PER_IP") {
+        if (ipHash) {
+          const existingByIp = await tx.formSubmission.findFirst({
+            where: { formId: form.id, ipHash },
+            select: { id: true },
+          });
+          if (existingByIp) {
+            return { duplicate: true as const, reason: "ip" as const };
+          }
+        }
+
+        if (browserTokenHash) {
+          const existingByBrowser = await tx.formSubmission.findFirst({
+            where: { formId: form.id, browserTokenHash },
+            select: { id: true },
+          });
+          if (existingByBrowser) {
+            return { duplicate: true as const, reason: "browser" as const };
+          }
+        }
+      } else if (ipHash && form.rateLimitPerHour > 0) {
+        const windowStart = new Date(Date.now() - 60 * 60 * 1000);
+        const recentSubmissions = await tx.formSubmission.count({
+          where: {
+            formId: form.id,
+            ipHash,
+            createdAt: { gte: windowStart },
+          },
+        });
+
+        if (recentSubmissions >= form.rateLimitPerHour) {
+          throw new Error(
+            "This form has reached its hourly response limit for your network. Please try again later.",
+          );
+        }
+      }
+
       const submission = await tx.formSubmission.create({
         data: {
           formId: form.id,
@@ -753,15 +769,20 @@ export const submitForm = async (
         data: { submissions: { increment: 1 } },
       });
 
-      return { duplicate: false, submissionId: submission.id };
+      return { duplicate: false as const, submissionId: submission.id };
     });
 
-    revalidatePath(`/forms/${form.id}`);
-    revalidatePath("/console");
+    if (!result.duplicate) {
+      revalidatePath(`/forms/${form.id}`);
+      revalidatePath("/console");
+    }
     return result;
   } catch (error) {
     if (isUniqueConstraintError(error)) {
-      return { duplicate: true };
+      return {
+        duplicate: true,
+        reason: form.responsePolicy === "ONE_PER_IP" ? "ip" : "browser",
+      };
     }
 
     throw error;

@@ -9,6 +9,7 @@ datasource db {
 enum ResponsePolicy {
   UNLIMITED
   ONE_PER_BROWSER
+  ONE_PER_IP
 }
 
 model Form {
