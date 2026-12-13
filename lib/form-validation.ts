@@ -16,7 +16,32 @@ export const supportedElementTypes = new Set([
   "NumberField",
   "Checkbox",
   "Radio",
-]);
+] as const);
+
+export type SupportedElementType =
+  | "TextField"
+  | "TextArea"
+  | "EmailField"
+  | "PhoneField"
+  | "URLField"
+  | "RatingField"
+  | "H1"
+  | "H2"
+  | "Paragraph"
+  | "Label"
+  | "Separator"
+  | "Spacer"
+  | "DatePicker"
+  | "Select"
+  | "NumberField"
+  | "Checkbox"
+  | "Radio";
+
+export type ParsedFormElement = {
+  id: string;
+  type: SupportedElementType;
+  extraAttributes?: Record<string, unknown>;
+};
 
 export const interactiveElementTypes = new Set([
   "TextField",
@@ -32,42 +57,37 @@ export const interactiveElementTypes = new Set([
   "Radio",
 ]);
 
-const maxSubmissionPayloadLength = 100_000;
+export const MAX_FORM_CONTENT_LENGTH = 500_000;
+export const MAX_FORM_ELEMENTS = 200;
+export const MAX_REGEX_PATTERN_LENGTH = 256;
+export const MAX_SUBMISSION_PAYLOAD_LENGTH = 100_000;
 
-export function validateContent(content: string, requireElements = false) {
+const nestedQuantifierPattern =
+  /\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)\s*(?:[+*]|\{\s*\d)/;
+
+export function isSafeRegexPattern(pattern: string): {
+  valid: boolean;
+  reason?: string;
+} {
+  if (pattern.length > MAX_REGEX_PATTERN_LENGTH) {
+    return {
+      valid: false,
+      reason: `Regex pattern must be ${MAX_REGEX_PATTERN_LENGTH} characters or less`,
+    };
+  }
+
+  if (nestedQuantifierPattern.test(pattern)) {
+    return {
+      valid: false,
+      reason: "Regex pattern contains nested quantifiers that may be unsafe",
+    };
+  }
+
   try {
-    const parsed: unknown = JSON.parse(content);
-    if (!Array.isArray(parsed) || (requireElements && parsed.length === 0)) {
-      throw new Error("Invalid form content");
-    }
-
-    const ids = new Set<string>();
-    for (const element of parsed) {
-      if (!element || typeof element !== "object") {
-        throw new Error("Invalid form element");
-      }
-
-      const candidate = element as Record<string, unknown>;
-      if (
-        typeof candidate.id !== "string" ||
-        !candidate.id.trim() ||
-        ids.has(candidate.id) ||
-        typeof candidate.type !== "string" ||
-        !supportedElementTypes.has(candidate.type)
-      ) {
-        throw new Error("Invalid form element");
-      }
-
-      ids.add(candidate.id);
-    }
-
-    return parsed;
+    new RegExp(pattern);
+    return { valid: true };
   } catch {
-    throw new Error(
-      requireElements
-        ? "Add at least one valid element before publishing"
-        : "Invalid form content",
-    );
+    return { valid: false, reason: "Invalid regex pattern" };
   }
 }
 
@@ -87,11 +107,201 @@ export function isValidCalendarDate(value: string) {
   );
 }
 
-function getElementOptions(element: Record<string, unknown>) {
+function validateElementAttributes(type: string, extraAttributes: unknown) {
+  if (extraAttributes === undefined) return;
+  if (
+    !extraAttributes ||
+    typeof extraAttributes !== "object" ||
+    Array.isArray(extraAttributes)
+  ) {
+    throw new Error("Invalid element attributes");
+  }
+
+  const attributes = extraAttributes as Record<string, unknown>;
+
+  if (type === "TextField" || type === "TextArea") {
+    const rawMin = attributes.minLength;
+    const rawMax = attributes.maxLength;
+    const minLen =
+      rawMin !== "" && rawMin !== undefined ? Number(rawMin) : Number.NaN;
+    const maxLen =
+      rawMax !== "" && rawMax !== undefined ? Number(rawMax) : Number.NaN;
+    if (
+      Number.isFinite(minLen) &&
+      minLen > 0 &&
+      Number.isFinite(maxLen) &&
+      maxLen > 0 &&
+      minLen > maxLen
+    ) {
+      throw new Error("Minimum length cannot exceed maximum length");
+    }
+  }
+
+  if (
+    type === "TextField" &&
+    typeof attributes.pattern === "string" &&
+    attributes.pattern.trim()
+  ) {
+    const regexCheck = isSafeRegexPattern(attributes.pattern);
+    if (!regexCheck.valid) {
+      throw new Error(regexCheck.reason ?? "Invalid regex pattern");
+    }
+  }
+
+  if (type === "NumberField") {
+    const min =
+      attributes.min !== "" && attributes.min !== undefined
+        ? Number(attributes.min)
+        : Number.NaN;
+    const max =
+      attributes.max !== "" && attributes.max !== undefined
+        ? Number(attributes.max)
+        : Number.NaN;
+    if (Number.isFinite(min) && Number.isFinite(max) && min > max) {
+      throw new Error("Minimum value cannot exceed maximum value");
+    }
+  }
+
+  if (type === "DatePicker") {
+    const minDate =
+      typeof attributes.minDate === "string" ? attributes.minDate.trim() : "";
+    const maxDate =
+      typeof attributes.maxDate === "string" ? attributes.maxDate.trim() : "";
+    if (minDate && !isValidCalendarDate(minDate)) {
+      throw new Error("Minimum date must use YYYY-MM-DD format");
+    }
+    if (maxDate && !isValidCalendarDate(maxDate)) {
+      throw new Error("Maximum date must use YYYY-MM-DD format");
+    }
+    if (minDate && maxDate && minDate > maxDate) {
+      throw new Error("Minimum date cannot be after maximum date");
+    }
+  }
+}
+
+export function parseFormElements(content: string): ParsedFormElement[] {
+  if (typeof content !== "string" || content.length > MAX_FORM_CONTENT_LENGTH) {
+    return [];
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(content);
+    if (!Array.isArray(parsed)) return [];
+
+    const seenIds = new Set<string>();
+    const result: ParsedFormElement[] = [];
+
+    for (const element of parsed) {
+      if (!element || typeof element !== "object" || Array.isArray(element)) {
+        continue;
+      }
+
+      const candidate = element as Record<string, unknown>;
+      if (
+        typeof candidate.id !== "string" ||
+        !candidate.id.trim() ||
+        seenIds.has(candidate.id) ||
+        typeof candidate.type !== "string" ||
+        !supportedElementTypes.has(candidate.type as SupportedElementType)
+      ) {
+        continue;
+      }
+
+      seenIds.add(candidate.id);
+      const extraAttributes =
+        candidate.extraAttributes &&
+        typeof candidate.extraAttributes === "object" &&
+        !Array.isArray(candidate.extraAttributes)
+          ? (candidate.extraAttributes as Record<string, unknown>)
+          : undefined;
+
+      result.push({
+        id: candidate.id,
+        type: candidate.type as SupportedElementType,
+        ...(extraAttributes ? { extraAttributes } : {}),
+      });
+
+      if (result.length >= MAX_FORM_ELEMENTS) break;
+    }
+
+    return result;
+  } catch {
+    return [];
+  }
+}
+
+export function validateContent(content: string, requireElements = false) {
+  if (typeof content !== "string" || content.length > MAX_FORM_CONTENT_LENGTH) {
+    throw new Error("Form content is too large");
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    throw new Error(
+      requireElements
+        ? "Add at least one valid element before publishing"
+        : "Invalid form content",
+    );
+  }
+
+  if (
+    !Array.isArray(parsed) ||
+    parsed.length > MAX_FORM_ELEMENTS ||
+    (requireElements && parsed.length === 0)
+  ) {
+    throw new Error(
+      requireElements
+        ? "Add at least one valid element before publishing"
+        : parsed && Array.isArray(parsed) && parsed.length > MAX_FORM_ELEMENTS
+          ? `Forms can contain at most ${MAX_FORM_ELEMENTS} elements`
+          : "Invalid form content",
+    );
+  }
+
+  const ids = new Set<string>();
+  for (const element of parsed) {
+    if (!element || typeof element !== "object" || Array.isArray(element)) {
+      throw new Error(
+        requireElements
+          ? "Add at least one valid element before publishing"
+          : "Invalid form element",
+      );
+    }
+
+    const candidate = element as Record<string, unknown>;
+    if (
+      typeof candidate.id !== "string" ||
+      !candidate.id.trim() ||
+      ids.has(candidate.id) ||
+      typeof candidate.type !== "string" ||
+      !supportedElementTypes.has(candidate.type as SupportedElementType)
+    ) {
+      throw new Error(
+        requireElements
+          ? "Add at least one valid element before publishing"
+          : "Invalid form element",
+      );
+    }
+
+    if (requireElements) {
+      validateElementAttributes(candidate.type, candidate.extraAttributes);
+    }
+
+    ids.add(candidate.id);
+  }
+
+  return parsed;
+}
+
+function getElementOptions(element: {
+  extraAttributes?: Record<string, unknown>;
+}) {
   const attributes = element.extraAttributes;
   if (!attributes || typeof attributes !== "object") return [];
 
-  const options = (attributes as Record<string, unknown>).options;
+  const options = attributes.options;
   return Array.isArray(options)
     ? options
         .filter((option): option is string => typeof option === "string")
@@ -110,63 +320,48 @@ function isMissingSubmissionValue(value: unknown) {
   );
 }
 
-export function validateSubmission(formContent: string, submissionContent: string) {
-  if (
-    typeof submissionContent !== "string" ||
-    submissionContent.length > maxSubmissionPayloadLength
-  ) {
-    throw new Error("Submission is too large");
-  }
-
-  const savedElements = validateContent(formContent, true) as Array<Record<string, unknown>>;
-  let submitted: unknown;
-
-  try {
-    submitted = JSON.parse(submissionContent);
-  } catch {
-    throw new Error("Invalid submission data");
-  }
-
-  if (!submitted || typeof submitted !== "object" || Array.isArray(submitted)) {
-    throw new Error("Invalid submission data");
-  }
-
-  const payload = submitted as Record<string, unknown>;
-  const elementById = new Map<string, Record<string, unknown>>();
-
-  for (const element of savedElements) {
-    if (typeof element.id !== "string") continue;
-    if (elementById.has(element.id)) {
-      throw new Error("The published form contains duplicate field IDs");
-    }
-    elementById.set(element.id, element);
-  }
-
-  for (const key of Object.keys(payload)) {
-    const element = elementById.get(key);
-    if (!element || typeof element.type !== "string" || !interactiveElementTypes.has(element.type)) {
-      throw new Error("Submission contains an unknown field");
-    }
-  }
-
+export function validateFormSubmissionValues(
+  elements: ReadonlyArray<{
+    id: string;
+    type: string;
+    extraAttributes?: Record<string, unknown>;
+  }>,
+  payload: Record<string, unknown>,
+): {
+  errors: Record<string, string>;
+  normalized: Record<string, unknown>;
+} {
+  const errors: Record<string, string> = {};
   const normalized: Record<string, unknown> = {};
 
-  for (const element of savedElements) {
+  for (const element of elements) {
     const id = typeof element.id === "string" ? element.id : "";
     const type = typeof element.type === "string" ? element.type : "";
     if (!id || !interactiveElementTypes.has(type)) continue;
 
     const attributes =
       element.extraAttributes && typeof element.extraAttributes === "object"
-        ? (element.extraAttributes as Record<string, unknown>)
+        ? element.extraAttributes
         : {};
     const required = attributes.required === true;
     const value = payload[id];
 
     if (required && isMissingSubmissionValue(value)) {
-      throw new Error("Please complete all required fields");
+      if (type === "Checkbox" && getElementOptions(element).length > 0) {
+        errors[id] = "Please select at least one option";
+      } else {
+        errors[id] = "Please complete all required fields";
+      }
+      continue;
     }
-    if (value === undefined || value === null || (typeof value === "string" && value.trim() === "")) {
+
+    if (
+      value === undefined ||
+      value === null ||
+      (typeof value === "string" && value.trim() === "") ||
+      (Array.isArray(value) && value.length === 0) ||
+      (type === "Checkbox" && getElementOptions(element).length === 0 && value === false)
+    ) {
       continue;
     }
 
@@ -174,25 +369,28 @@ export function validateSubmission(formContent: string, submissionContent: strin
       case "TextField":
       case "TextArea": {
         if (typeof value !== "string" || value.length > 10_000) {
-          throw new Error("Invalid text field value");
+          errors[id] = "Invalid text field value";
+          break;
         }
         const minLen = Number(attributes.minLength);
         const maxLen = Number(attributes.maxLength);
         if (Number.isFinite(minLen) && minLen > 0 && value.length < minLen) {
-          throw new Error(`Value must be at least ${minLen} characters`);
+          errors[id] = `Value must be at least ${minLen} characters`;
+          break;
         }
         if (Number.isFinite(maxLen) && maxLen > 0 && value.length > maxLen) {
-          throw new Error(`Value must be at most ${maxLen} characters`);
+          errors[id] = `Value must be at most ${maxLen} characters`;
+          break;
         }
-        if (type === "TextField" && typeof attributes.pattern === "string" && attributes.pattern.trim()) {
-          try {
-            if (!new RegExp(attributes.pattern).test(value)) {
-              throw new Error("Value does not match the required pattern");
-            }
-          } catch (error) {
-            if (error instanceof Error && error.message === "Value does not match the required pattern") {
-              throw error;
-            }
+        if (
+          type === "TextField" &&
+          typeof attributes.pattern === "string" &&
+          attributes.pattern.trim()
+        ) {
+          const regexCheck = isSafeRegexPattern(attributes.pattern);
+          if (regexCheck.valid && !new RegExp(attributes.pattern).test(value)) {
+            errors[id] = "Value does not match the required pattern";
+            break;
           }
         }
         normalized[id] = value;
@@ -204,7 +402,8 @@ export function validateSubmission(formContent: string, submissionContent: strin
           value.length > 320 ||
           !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
         ) {
-          throw new Error("Invalid email address");
+          errors[id] = "Invalid email address";
+          break;
         }
         normalized[id] = value.trim();
         break;
@@ -213,27 +412,34 @@ export function validateSubmission(formContent: string, submissionContent: strin
           typeof value !== "string" ||
           !/^[+\d\s().-]{7,20}$/.test(value.trim())
         ) {
-          throw new Error("Invalid phone number");
+          errors[id] = "Invalid phone number";
+          break;
         }
         normalized[id] = value.trim();
         break;
       case "URLField": {
         if (typeof value !== "string" || value.length > 2048) {
-          throw new Error("Invalid URL");
+          errors[id] = "Invalid URL";
+          break;
         }
         try {
           const parsed = new URL(value.trim());
           if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-            throw new Error("Invalid URL");
+            errors[id] = "Invalid URL";
+            break;
           }
         } catch {
-          throw new Error("Invalid URL");
+          errors[id] = "Invalid URL";
+          break;
         }
         normalized[id] = value.trim();
         break;
       }
       case "RatingField": {
-        const maxRating = Math.min(10, Math.max(3, Number(attributes.maxRating ?? 5) || 5));
+        const maxRating = Math.min(
+          10,
+          Math.max(3, Number(attributes.maxRating ?? 5) || 5),
+        );
         const rating = Number(value);
         if (
           typeof value !== "string" ||
@@ -241,7 +447,8 @@ export function validateSubmission(formContent: string, submissionContent: strin
           rating < 1 ||
           rating > maxRating
         ) {
-          throw new Error("Invalid rating value");
+          errors[id] = "Invalid rating value";
+          break;
         }
         normalized[id] = String(rating);
         break;
@@ -253,33 +460,48 @@ export function validateSubmission(formContent: string, submissionContent: strin
           value.length > 100 ||
           !Number.isFinite(numericValue)
         ) {
-          throw new Error("Invalid number field value");
+          errors[id] = "Invalid number field value";
+          break;
         }
-        const min = attributes.min !== "" && attributes.min !== undefined ? Number(attributes.min) : Number.NaN;
-        const max = attributes.max !== "" && attributes.max !== undefined ? Number(attributes.max) : Number.NaN;
+        const min =
+          attributes.min !== "" && attributes.min !== undefined
+            ? Number(attributes.min)
+            : Number.NaN;
+        const max =
+          attributes.max !== "" && attributes.max !== undefined
+            ? Number(attributes.max)
+            : Number.NaN;
         if (Number.isFinite(min) && numericValue < min) {
-          throw new Error(`Value must be at least ${min}`);
+          errors[id] = `Value must be at least ${min}`;
+          break;
         }
         if (Number.isFinite(max) && numericValue > max) {
-          throw new Error(`Value must be at most ${max}`);
+          errors[id] = `Value must be at most ${max}`;
+          break;
         }
         normalized[id] = value;
         break;
       }
       case "DatePicker": {
-        if (
-          typeof value !== "string" ||
-          !isValidCalendarDate(value)
-        ) {
-          throw new Error("Invalid date field value");
+        if (typeof value !== "string" || !isValidCalendarDate(value)) {
+          errors[id] = "Invalid date field value";
+          break;
         }
-        const minDate = typeof attributes.minDate === "string" ? attributes.minDate.trim() : "";
-        const maxDate = typeof attributes.maxDate === "string" ? attributes.maxDate.trim() : "";
-        if (minDate && value < minDate) {
-          throw new Error(`Date must be on or after ${minDate}`);
+        const minDate =
+          typeof attributes.minDate === "string"
+            ? attributes.minDate.trim()
+            : "";
+        const maxDate =
+          typeof attributes.maxDate === "string"
+            ? attributes.maxDate.trim()
+            : "";
+        if (minDate && isValidCalendarDate(minDate) && value < minDate) {
+          errors[id] = `Date must be on or after ${minDate}`;
+          break;
         }
-        if (maxDate && value > maxDate) {
-          throw new Error(`Date must be on or before ${maxDate}`);
+        if (maxDate && isValidCalendarDate(maxDate) && value > maxDate) {
+          errors[id] = `Date must be on or before ${maxDate}`;
+          break;
         }
         normalized[id] = value;
         break;
@@ -289,7 +511,8 @@ export function validateSubmission(formContent: string, submissionContent: strin
         const options = getElementOptions(element);
         const normalizedValue = typeof value === "string" ? value.trim() : "";
         if (!normalizedValue || !options.includes(normalizedValue)) {
-          throw new Error("Invalid option selected");
+          errors[id] = "Invalid option selected";
+          break;
         }
         normalized[id] = normalizedValue;
         break;
@@ -312,18 +535,79 @@ export function validateSubmission(formContent: string, submissionContent: strin
             ) ||
             new Set(normalizedValues).size !== normalizedValues.length
           ) {
-            throw new Error("Invalid checkbox selection");
+            errors[id] = "Invalid checkbox selection";
+            break;
           }
           normalized[id] = normalizedValues;
         } else {
           if (typeof value !== "boolean") {
-            throw new Error("Invalid checkbox value");
+            errors[id] = "Invalid checkbox value";
+            break;
           }
           normalized[id] = value;
         }
         break;
       }
     }
+  }
+
+  return { errors, normalized };
+}
+
+export function validateSubmission(formContent: string, submissionContent: string) {
+  if (
+    typeof submissionContent !== "string" ||
+    submissionContent.length > MAX_SUBMISSION_PAYLOAD_LENGTH
+  ) {
+    throw new Error("Submission is too large");
+  }
+
+  const savedElements = validateContent(formContent, true) as Array<{
+    id: string;
+    type: string;
+    extraAttributes?: Record<string, unknown>;
+  }>;
+  let submitted: unknown;
+
+  try {
+    submitted = JSON.parse(submissionContent);
+  } catch {
+    throw new Error("Invalid submission data");
+  }
+
+  if (!submitted || typeof submitted !== "object" || Array.isArray(submitted)) {
+    throw new Error("Invalid submission data");
+  }
+
+  const payload = submitted as Record<string, unknown>;
+  const elementById = new Map<string, { id: string; type: string }>();
+
+  for (const element of savedElements) {
+    if (typeof element.id !== "string") continue;
+    if (elementById.has(element.id)) {
+      throw new Error("The published form contains duplicate field IDs");
+    }
+    elementById.set(element.id, element);
+  }
+
+  for (const key of Object.keys(payload)) {
+    const element = elementById.get(key);
+    if (
+      !element ||
+      typeof element.type !== "string" ||
+      !interactiveElementTypes.has(element.type)
+    ) {
+      throw new Error("Submission contains an unknown field");
+    }
+  }
+
+  const { errors, normalized } = validateFormSubmissionValues(
+    savedElements,
+    payload,
+  );
+  const firstError = Object.values(errors)[0];
+  if (firstError) {
+    throw new Error(firstError);
   }
 
   return JSON.stringify(normalized);

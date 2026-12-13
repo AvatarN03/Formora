@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   getClientIp,
   hashIpAddress,
+  isPrefetchRequest,
   isPublicIp,
   normalizeIp,
 } from "../lib/submission-security.ts";
@@ -91,13 +92,24 @@ describe("hashIpAddress & isPublicIp", () => {
     assert.notEqual(hashIpAddress(v4, "secret"), hashIpAddress("203.0.113.10", "secret"));
   });
 
-  it("classifies private and public IPs accurately", () => {
+  it("classifies private, multicast, and public IPs accurately", () => {
     assert.equal(isPublicIp("127.0.0.1"), false);
     assert.equal(isPublicIp("10.0.0.1"), false);
     assert.equal(isPublicIp("192.168.1.1"), false);
     assert.equal(isPublicIp("100.64.0.1"), false);
+    assert.equal(isPublicIp("224.0.0.1"), false);
     assert.equal(isPublicIp("::1"), false);
+    assert.equal(isPublicIp("ff02::1"), false);
     assert.equal(isPublicIp("203.0.113.9"), true);
     assert.equal(isPublicIp("2606:4700:4700::1111"), true);
+  });
+});
+
+describe("isPrefetchRequest", () => {
+  it("detects Next.js router and browser prefetch headers", () => {
+    assert.equal(isPrefetchRequest(makeHeaders({ "next-router-prefetch": "1" })), true);
+    assert.equal(isPrefetchRequest(makeHeaders({ purpose: "prefetch" })), true);
+    assert.equal(isPrefetchRequest(makeHeaders({ "sec-purpose": "prefetch;prerender" })), true);
+    assert.equal(isPrefetchRequest(makeHeaders({})), false);
   });
 });

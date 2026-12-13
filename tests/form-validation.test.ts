@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { validateContent, validateSubmission } from "../lib/form-validation.ts";
+import {
+  MAX_FORM_CONTENT_LENGTH,
+  parseFormElements,
+  validateContent,
+  validateFormSubmissionValues,
+  validateSubmission,
+} from "../lib/form-validation.ts";
 import {
   FORM_DESCRIPTION_MAX_LENGTH,
   formDescriptionSchema,
@@ -19,6 +25,47 @@ describe("validateContent", () => {
       { id: "f1", type: "EmailField" },
     ]);
     assert.throws(() => validateContent(content, true), /Add at least one valid element/);
+  });
+
+  it("rejects oversized payloads, inverted bounds, and unsafe regexes on publish", () => {
+    assert.throws(
+      () => validateContent("x".repeat(MAX_FORM_CONTENT_LENGTH + 1), false),
+      /too large/,
+    );
+
+    const invertedLen = JSON.stringify([
+      { id: "f1", type: "TextField", extraAttributes: { minLength: "10", maxLength: "5" } },
+    ]);
+    assert.throws(() => validateContent(invertedLen, true), /Minimum length/);
+
+    const badRegex = JSON.stringify([
+      { id: "f1", type: "TextField", extraAttributes: { pattern: "(a+)+" } },
+    ]);
+    assert.throws(() => validateContent(badRegex, true), /nested quantifiers/);
+
+    const badDates = JSON.stringify([
+      { id: "d1", type: "DatePicker", extraAttributes: { minDate: "2026-12-31", maxDate: "2026-01-01" } },
+    ]);
+    assert.throws(() => validateContent(badDates, true), /Minimum date/);
+  });
+});
+
+describe("parseFormElements", () => {
+  it("filters unsupported types, deduplicates IDs, and handles malformed JSON", () => {
+    assert.deepEqual(parseFormElements("{bad json"), []);
+
+    const parsed = parseFormElements(
+      JSON.stringify([
+        { id: "f1", type: "TextField", extraAttributes: { label: "Name" } },
+        { id: "f1", type: "EmailField" },
+        { id: "f2", type: "UnknownWidget" },
+        { id: "f3", type: "EmailField" },
+      ]),
+    );
+    assert.deepEqual(parsed, [
+      { id: "f1", type: "TextField", extraAttributes: { label: "Name" } },
+      { id: "f3", type: "EmailField" },
+    ]);
   });
 });
 
@@ -88,6 +135,27 @@ describe("validateSubmission", () => {
       () => validateSubmission(formContent, JSON.stringify({ dob: "2019-12-31" })),
       /on or after 2020-01-01/,
     );
+  });
+
+  it("rejects whitespace-only required values and skips empty optional checkbox state", () => {
+    const elements = parseFormElements(
+      JSON.stringify([
+        { id: "name", type: "TextField", extraAttributes: { required: true } },
+        { id: "agree", type: "Checkbox", extraAttributes: { required: false } },
+        { id: "tags", type: "Checkbox", extraAttributes: { required: false, options: ["A", "B"] } },
+      ]),
+    );
+
+    const missing = validateFormSubmissionValues(elements, { name: "   " });
+    assert.equal(Boolean(missing.errors.name), true);
+
+    const optionalUnchecked = validateFormSubmissionValues(elements, {
+      name: "Alice",
+      agree: false,
+      tags: [],
+    });
+    assert.deepEqual(optionalUnchecked.errors, {});
+    assert.deepEqual(optionalUnchecked.normalized, { name: "Alice" });
   });
 });
 

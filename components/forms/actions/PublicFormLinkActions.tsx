@@ -43,6 +43,7 @@ export default function PublicFormLinkActions({ shareURL }: { shareURL: string }
           href={publicPath}
           target="_blank"
           rel="noreferrer"
+          prefetch={false}
           className="max-w-40 truncate px-1 font-mono text-[11px] font-medium text-foreground/85 hover:text-primary hover:underline"
           title="Open public form"
         >
@@ -61,6 +62,7 @@ export default function PublicFormLinkActions({ shareURL }: { shareURL: string }
           href={publicPath}
           target="_blank"
           rel="noreferrer"
+          prefetch={false}
           className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           aria-label="Visit public form"
           title="Visit public form"

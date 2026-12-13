@@ -3,7 +3,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { cookies, headers } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
@@ -12,6 +12,7 @@ import { validateContent, validateSubmission } from "@/lib/form-validation";
 import {
   getClientIp,
   hashIpAddress,
+  isPrefetchRequest,
   isPublicIp,
   RESPONSE_POLICIES,
   type FormResponsePolicy,
@@ -219,6 +220,8 @@ export const getFormResponses = async (id: string) => {
 };
 
 export const getPublishedFormByShareURL = async (shareURL: string) => {
+  validateShareURL(shareURL);
+
   const form = await prisma.form.findFirst({
     where: { shareURL, published: true },
     select: {
@@ -235,10 +238,13 @@ export const getPublishedFormByShareURL = async (shareURL: string) => {
     throw new Error("Published form not found");
   }
 
-  await prisma.form.update({
-    where: { id: form.id },
-    data: { visits: { increment: 1 } },
-  });
+  const requestHeaders = await headers();
+  if (!isPrefetchRequest(requestHeaders)) {
+    await prisma.form.update({
+      where: { id: form.id },
+      data: { visits: { increment: 1 } },
+    });
+  }
 
   return form;
 };
@@ -529,10 +535,8 @@ function hashSubmissionKey(submissionKey: string) {
   return createHash("sha256").update(submissionKey).digest("hex");
 }
 
-function getClientIpHash(requestHeaders: Headers) {
-  const ip = getClientIp(requestHeaders);
+function hashClientIp(ip: string | null) {
   if (!ip) return null;
-
   return hashIpAddress(ip, getBrowserTokenSecret());
 }
 
@@ -546,7 +550,7 @@ function cleanLocationPart(value: unknown) {
     .slice(0, 80) || null;
 }
 
-async function getClientLocationLabel(requestHeaders: Headers) {
+async function getClientLocationLabel(requestHeaders: Headers, ip: string | null) {
   const readHeader = (...names: string[]) => {
     for (const name of names) {
       const value = requestHeaders.get(name)?.trim();
@@ -567,7 +571,6 @@ async function getClientLocationLabel(requestHeaders: Headers) {
   const providerLabel = [city, region, country].filter(Boolean).join(", ");
   if (providerLabel) return providerLabel;
 
-  const ip = getClientIp(requestHeaders);
   if (!ip) return process.env.NODE_ENV === "development" ? "Local/private network" : null;
   if (!isPublicIp(ip)) return "Local/private network";
   if (process.env.ENABLE_EXTERNAL_IP_GEO !== "true") return null;
@@ -595,11 +598,19 @@ async function getClientLocationLabel(requestHeaders: Headers) {
 const browserTokenCookieName = "formora_browser_token";
 
 function getBrowserTokenSecret() {
-  const secret = process.env.SUBMISSION_COOKIE_SECRET ?? process.env.CLERK_SECRET_KEY;
-  if (!secret) {
+  if (process.env.SUBMISSION_COOKIE_SECRET) {
+    return process.env.SUBMISSION_COOKIE_SECRET;
+  }
+
+  const clerkSecret = process.env.CLERK_SECRET_KEY;
+  if (!clerkSecret) {
     throw new Error("Submission cookie secret is not configured");
   }
-  return secret;
+
+  // Domain-separate fallback key derivation so Clerk's auth key is never used directly as an HMAC key.
+  return createHmac("sha256", clerkSecret)
+    .update("formora:submission-secret:v1")
+    .digest("hex");
 }
 
 function signBrowserToken(token: string) {
@@ -613,8 +624,14 @@ function readSignedBrowserToken(cookieStore: Awaited<ReturnType<typeof cookies>>
   const separator = stored.lastIndexOf(".");
   const token = separator > 0 ? stored.slice(0, separator) : "";
   const signature = separator > 0 ? stored.slice(separator + 1) : "";
+  if (!token || !signature) return null;
 
-  return token && signature === signBrowserToken(token) ? token : null;
+  const expectedSignature = signBrowserToken(token);
+  const sigBuf = Buffer.from(signature, "utf8");
+  const expectedBuf = Buffer.from(expectedSignature, "utf8");
+  if (sigBuf.length !== expectedBuf.length) return null;
+
+  return timingSafeEqual(sigBuf, expectedBuf) ? token : null;
 }
 
 function readOrCreateBrowserToken(cookieStore: Awaited<ReturnType<typeof cookies>>) {
@@ -651,7 +668,7 @@ export const getSubmissionStatus = async (
   const browserTokenHash = browserToken ? hashSubmissionKey(browserToken) : null;
 
   if (form.responsePolicy === "ONE_PER_IP") {
-    const ipHash = getClientIpHash(await headers());
+    const ipHash = hashClientIp(getClientIp(await headers()));
 
     if (ipHash) {
       const existingByIp = await prisma.formSubmission.findFirst({
@@ -715,8 +732,9 @@ export const submitForm = async (
   const validatedContent = validateSubmission(activeFormContent, content);
   const submissionKeyHash = hashSubmissionKey(submissionKey);
   const requestHeaders = await headers();
-  const ipHash = getClientIpHash(requestHeaders);
-  const locationLabel = await getClientLocationLabel(requestHeaders);
+  const clientIp = getClientIp(requestHeaders);
+  const ipHash = hashClientIp(clientIp);
+  const locationLabel = await getClientLocationLabel(requestHeaders, clientIp);
 
   const existingSubmission = await prisma.formSubmission.findFirst({
     where: { formId: form.id, submissionKeyHash },
@@ -745,14 +763,18 @@ export const submitForm = async (
       }
 
       if (form.responsePolicy === "ONE_PER_IP") {
-        if (ipHash) {
-          const existingByIp = await tx.formSubmission.findFirst({
-            where: { formId: form.id, ipHash },
-            select: { id: true },
-          });
-          if (existingByIp) {
-            return { duplicate: true as const, reason: "ip" as const };
-          }
+        if (!ipHash) {
+          throw new Error(
+            "Unable to verify your network address for this form's one-response-per-IP policy.",
+          );
+        }
+
+        const existingByIp = await tx.formSubmission.findFirst({
+          where: { formId: form.id, ipHash },
+          select: { id: true },
+        });
+        if (existingByIp) {
+          return { duplicate: true as const, reason: "ip" as const };
         }
 
         if (browserTokenHash) {
@@ -808,6 +830,16 @@ export const submitForm = async (
     return result;
   } catch (error) {
     if (isUniqueConstraintError(error)) {
+      if (form.responsePolicy === "ONE_PER_IP" && browserTokenHash) {
+        const existingByBrowser = await prisma.formSubmission.findFirst({
+          where: { formId: form.id, browserTokenHash },
+          select: { id: true },
+        });
+        if (existingByBrowser) {
+          return { duplicate: true, reason: "browser" };
+        }
+      }
+
       return {
         duplicate: true,
         reason: form.responsePolicy === "ONE_PER_IP" ? "ip" : "browser",

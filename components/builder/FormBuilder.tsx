@@ -23,10 +23,7 @@ import PublishFormBtn, {
 import SaveFormBtn from "@/components/builder/SaveFormBtn";
 import ResponsePolicyControl from "@/components/builder/ResponsePolicyControl";
 import RateLimitControl from "@/components/builder/RateLimitControl";
-import {
-  FormElements,
-  type FormElementInstance,
-} from "@/components/builder/FormElements";
+import type { FormElementInstance } from "@/components/builder/FormElements";
 import {
   UnsavedChangesDialog,
   useUnsavedChangesGuard,
@@ -50,7 +47,8 @@ import { ThemeLogo } from "@/components/custom/theme-logo";
 import { ThemeToggle } from "@/components/custom/theme-toggle";
 
 import { FORM_DESCRIPTION_MAX_LENGTH } from "@/schemas/form";
-import type { FormResponsePolicy } from "@/lib/submission-security";
+import { parseFormElements } from "@/lib/form-validation";
+import type { FormResponsePolicy } from "@/lib/response-policies";
 
 import type { Form } from "@prisma/client";
 
@@ -67,31 +65,6 @@ const FormPreview = dynamic(() => import("@/components/builder/FormPreview"), {
     </div>
   ),
 });
-
-function readFormElements(content: string): FormElementInstance[] {
-  try {
-    const parsed: unknown = JSON.parse(content);
-
-    if (!Array.isArray(parsed)) {
-      return [];
-    }
-
-    return parsed.filter((element): element is FormElementInstance => {
-      if (!element || typeof element !== "object") {
-        return false;
-      }
-
-      const candidate = element as Record<string, unknown>;
-      return (
-        typeof candidate.id === "string" &&
-        typeof candidate.type === "string" &&
-        candidate.type in FormElements
-      );
-    });
-  } catch {
-    return [];
-  }
-}
 
 export type FormBuilderData = Pick<
   Form,
@@ -124,7 +97,7 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
     form.publishedContent ?? form.content,
   );
   const [elements, setElements] = useState<FormElementInstance[]>(() =>
-    readFormElements(form.content),
+    parseFormElements(form.content),
   );
 
   const currentContent = useMemo(() => JSON.stringify(elements), [elements]);

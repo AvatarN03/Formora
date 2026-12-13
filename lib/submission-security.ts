@@ -1,13 +1,10 @@
 import { createHmac } from "node:crypto";
 import { isIP } from "node:net";
 
-export const RESPONSE_POLICIES = [
-  "UNLIMITED",
-  "ONE_PER_BROWSER",
-  "ONE_PER_IP",
-] as const;
-
-export type FormResponsePolicy = (typeof RESPONSE_POLICIES)[number];
+export {
+  RESPONSE_POLICIES,
+  type FormResponsePolicy,
+} from "./response-policies.ts";
 
 /**
  * Normalizes a raw IP candidate (stripping brackets, ports, and IPv4-mapped
@@ -98,7 +95,8 @@ export function isPublicIp(ip: string): boolean {
       (first === 100 && second >= 64 && second <= 127) ||
       (first === 169 && second === 254) ||
       (first === 172 && second >= 16 && second <= 31) ||
-      (first === 192 && second === 168)
+      (first === 192 && second === 168) ||
+      first >= 224
     );
   }
 
@@ -110,6 +108,19 @@ export function isPublicIp(ip: string): boolean {
     normalized.startsWith("fe8") ||
     normalized.startsWith("fe9") ||
     normalized.startsWith("fea") ||
-    normalized.startsWith("feb")
+    normalized.startsWith("feb") ||
+    normalized.startsWith("ff")
   );
+}
+
+/** Returns true when headers indicate a router/link prefetch rather than a real visit. */
+export function isPrefetchRequest(requestHeaders: Pick<Headers, "get">): boolean {
+  const nextPrefetch = requestHeaders.get("next-router-prefetch")?.trim();
+  if (nextPrefetch === "1") return true;
+
+  const purpose = requestHeaders.get("purpose")?.toLowerCase();
+  if (purpose === "prefetch") return true;
+
+  const secPurpose = requestHeaders.get("sec-purpose")?.toLowerCase();
+  return Boolean(secPurpose && secPurpose.includes("prefetch"));
 }

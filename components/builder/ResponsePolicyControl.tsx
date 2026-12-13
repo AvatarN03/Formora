@@ -4,7 +4,7 @@ import { useState } from "react";
 import { ShieldCheck } from "lucide-react";
 
 import { updateFormResponsePolicy } from "@/actions/form";
-import type { FormResponsePolicy } from "@/lib/submission-security";
+import type { FormResponsePolicy } from "@/lib/response-policies";
 import {
   Select,
   SelectContent,
