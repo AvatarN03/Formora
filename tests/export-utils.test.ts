@@ -3,6 +3,9 @@ import { describe, it } from "node:test";
 
 import {
   createExcelWorkbook,
+  createExcelWorkbookPrefix,
+  createExcelWorkbookRow,
+  createExcelWorkbookSuffix,
   escapeCsv,
   sanitizeSpreadsheetCell,
 } from "../lib/export-utils.ts";
@@ -27,5 +30,16 @@ describe("spreadsheet export sanitization", () => {
     assert.match(xml, /ss:Name="Responses"/);
     assert.match(xml, /&apos;=1\+1 &amp; &lt;tag&gt;/);
     assert.equal(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/.test(xml), false);
+  });
+
+  it("produces identical Excel XML when streamed via prefix/row/suffix helpers", () => {
+    const header = ["Submitted at", "Name"];
+    const rows = [["2026-01-01T00:00:00.000Z", "Alice"]];
+    const streamed =
+      createExcelWorkbookPrefix("Responses", header) +
+      rows.map(createExcelWorkbookRow).join("") +
+      createExcelWorkbookSuffix();
+
+    assert.equal(streamed, createExcelWorkbook("Responses", header, rows));
   });
 });

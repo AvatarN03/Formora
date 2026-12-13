@@ -65,7 +65,8 @@ export default async function FormResponsesPage({
   );
   const insights = getResponseInsights(columns, responses);
 
-  const totalSubmissions = form.formSubmissions.length;
+  const totalSubmissions = form.totalSubmissionCount;
+  const loadedSubmissionCount = form.formSubmissions.length;
   const rates = computeFormRates(form.visits, totalSubmissions);
   const uniqueNetworks = new Set(
     form.formSubmissions
@@ -116,13 +117,15 @@ export default async function FormResponsesPage({
             {totalSubmissions.toLocaleString()}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            {latestSubmission
-              ? `Latest ${latestSubmission.toLocaleDateString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  year: "numeric",
-                })}`
-              : "Awaiting first submission"}
+            {form.isTruncated
+              ? `Showing latest ${loadedSubmissionCount.toLocaleString()} of ${totalSubmissions.toLocaleString()} submissions`
+              : latestSubmission
+                ? `Latest ${latestSubmission.toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                  })}`
+                : "Awaiting first submission"}
           </p>
         </div>
 

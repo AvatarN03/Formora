@@ -20,24 +20,25 @@ export function escapeXml(value: string) {
     .replaceAll("'", "&apos;");
 }
 
-export function createExcelWorkbook(
-  sheetName: string,
-  header: string[],
-  rows: string[][],
-) {
+const EXCEL_WORKBOOK_SUFFIX = `
+    </Table>
+    <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
+      <FreezePanes/>
+      <FrozenNoSplit/>
+      <SplitHorizontal>1</SplitHorizontal>
+      <TopRowBottomPane>1</TopRowBottomPane>
+      <ActivePane>2</ActivePane>
+    </WorksheetOptions>
+  </Worksheet>
+</Workbook>`;
+
+export function createExcelWorkbookPrefix(sheetName: string, header: string[]) {
   const columns = header
     .map((value) => `<Column ss:Width="${Math.min(260, Math.max(110, value.length * 8 + 32))}"/>`)
     .join("");
   const headerRow = `<Row ss:StyleID="Header">${header
     .map((value) => `<Cell><Data ss:Type="String">${escapeXml(sanitizeSpreadsheetCell(value))}</Data></Cell>`)
     .join("")}</Row>`;
-  const bodyRows = rows
-    .map(
-      (row) => `<Row>${row
-        .map((value) => `<Cell><Data ss:Type="String">${escapeXml(sanitizeSpreadsheetCell(value))}</Data></Cell>`)
-        .join("")}</Row>`,
-    )
-    .join("");
 
   return `<?xml version="1.0"?>
 <?mso-application progid="Excel.Sheet"?>
@@ -60,15 +61,27 @@ export function createExcelWorkbook(
     <Table>
       ${columns}
       ${headerRow}
-      ${bodyRows}
-    </Table>
-    <WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
-      <FreezePanes/>
-      <FrozenNoSplit/>
-      <SplitHorizontal>1</SplitHorizontal>
-      <TopRowBottomPane>1</TopRowBottomPane>
-      <ActivePane>2</ActivePane>
-    </WorksheetOptions>
-  </Worksheet>
-</Workbook>`;
+      `;
+}
+
+export function createExcelWorkbookRow(row: string[]) {
+  return `<Row>${row
+    .map((value) => `<Cell><Data ss:Type="String">${escapeXml(sanitizeSpreadsheetCell(value))}</Data></Cell>`)
+    .join("")}</Row>`;
+}
+
+export function createExcelWorkbookSuffix() {
+  return EXCEL_WORKBOOK_SUFFIX;
+}
+
+export function createExcelWorkbook(
+  sheetName: string,
+  header: string[],
+  rows: string[][],
+) {
+  return (
+    createExcelWorkbookPrefix(sheetName, header) +
+    rows.map(createExcelWorkbookRow).join("") +
+    EXCEL_WORKBOOK_SUFFIX
+  );
 }

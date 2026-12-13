@@ -96,6 +96,8 @@ export async function getFormById(id: string) {
   return form;
 }
 
+const MAX_DASHBOARD_SUBMISSIONS = 5_000;
+
 export async function getFormResponses(id: string) {
   const { userId } = await auth();
 
@@ -118,8 +120,12 @@ export async function getFormResponses(id: string) {
       published: true,
       responsePolicy: true,
       rateLimitPerHour: true,
+      _count: {
+        select: { formSubmissions: true },
+      },
       formSubmissions: {
         orderBy: { createdAt: "desc" },
+        take: MAX_DASHBOARD_SUBMISSIONS,
         select: {
           id: true,
           content: true,
@@ -135,10 +141,14 @@ export async function getFormResponses(id: string) {
     throw new Error("Form not found");
   }
 
+  const totalSubmissionCount = form._count.formSubmissions;
+
   return {
     ...form,
     draftContent: form.content,
     content: form.publishedContent ?? form.content,
+    totalSubmissionCount,
+    isTruncated: totalSubmissionCount > form.formSubmissions.length,
   };
 }
 

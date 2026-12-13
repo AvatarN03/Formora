@@ -2,13 +2,52 @@ import { auth } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
 import prisma from "@/lib/prisma";
-import { createExcelWorkbook, escapeCsv } from "@/lib/export-utils";
+import {
+  createExcelWorkbookPrefix,
+  createExcelWorkbookRow,
+  createExcelWorkbookSuffix,
+  escapeCsv,
+} from "@/lib/export-utils";
 import {
   formatResponseValue,
   getResponseColumns,
   mergeHistoricalResponseColumns,
   parseResponse,
 } from "@/lib/response-analytics";
+
+const EXPORT_BATCH_SIZE = 500;
+
+async function discoverExportColumns(
+  formId: number,
+  baseContent: string,
+  fallbackContent: string,
+) {
+  let columns = getResponseColumns(baseContent);
+  let lastId: number | undefined;
+
+  while (true) {
+    const batch = await prisma.formSubmission.findMany({
+      where: { formId },
+      orderBy: { id: "asc" },
+      take: EXPORT_BATCH_SIZE,
+      ...(lastId !== undefined ? { cursor: { id: lastId }, skip: 1 } : {}),
+      select: { id: true, content: true },
+    });
+
+    if (batch.length === 0) break;
+
+    columns = mergeHistoricalResponseColumns(
+      columns,
+      batch.map((submission) => parseResponse(submission.content)),
+      fallbackContent,
+    );
+    lastId = batch[batch.length - 1]!.id;
+
+    if (batch.length < EXPORT_BATCH_SIZE) break;
+  }
+
+  return columns;
+}
 
 export async function GET(
   request: Request,
@@ -28,13 +67,10 @@ export async function GET(
   const form = await prisma.form.findFirst({
     where: { id: formId, userId },
     select: {
+      id: true,
       name: true,
       content: true,
       publishedContent: true,
-      formSubmissions: {
-        orderBy: { createdAt: "asc" },
-        select: { content: true, createdAt: true },
-      },
     },
   });
 
@@ -42,35 +78,80 @@ export async function GET(
     return new NextResponse("Form not found", { status: 404 });
   }
 
-  const baseColumns = getResponseColumns(form.publishedContent ?? form.content);
-  const parsedSubmissions = form.formSubmissions.map((submission) => ({
-    createdAt: submission.createdAt,
-    response: parseResponse(submission.content),
-  }));
-  const columns = mergeHistoricalResponseColumns(
-    baseColumns,
-    parsedSubmissions.map((item) => item.response),
+  const columns = await discoverExportColumns(
+    form.id,
+    form.publishedContent ?? form.content,
     form.content,
   );
   const header = ["Submitted at", ...columns.map((column) => column.label)];
-  const rows = parsedSubmissions.map(({ createdAt, response }) => [
-    createdAt.toISOString(),
-    ...columns.map((column) => formatResponseValue(response[column.id], "")),
-  ]);
   const filenameBase =
     form.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "form";
   const format = new URL(request.url).searchParams.get("format");
+  const isExcel = format === "excel";
+  const sheetName =
+    form.name.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim() || "Responses";
 
-  if (format === "excel") {
-    const sheetName =
-      form.name.replace(/[\\/?*[\]:]/g, " ").slice(0, 31).trim() || "Responses";
-    const workbook = createExcelWorkbook(
-      sheetName,
-      header,
-      rows,
-    );
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        if (isExcel) {
+          controller.enqueue(
+            encoder.encode(createExcelWorkbookPrefix(sheetName, header)),
+          );
+        } else {
+          const headerCsv = header.map((value) => escapeCsv(value)).join(",");
+          controller.enqueue(encoder.encode(`\uFEFF${headerCsv}`));
+        }
 
-    return new NextResponse(workbook, {
+        let lastId: number | undefined;
+        while (true) {
+          const batch = await prisma.formSubmission.findMany({
+            where: { formId: form.id },
+            orderBy: { id: "asc" },
+            take: EXPORT_BATCH_SIZE,
+            ...(lastId !== undefined ? { cursor: { id: lastId }, skip: 1 } : {}),
+            select: { id: true, content: true, createdAt: true },
+          });
+
+          if (batch.length === 0) break;
+
+          let chunk = "";
+          for (const submission of batch) {
+            const parsed = parseResponse(submission.content);
+            const row = [
+              submission.createdAt.toISOString(),
+              ...columns.map((column) => formatResponseValue(parsed[column.id], "")),
+            ];
+
+            if (isExcel) {
+              chunk += createExcelWorkbookRow(row);
+            } else {
+              chunk += `\r\n${row.map((value) => escapeCsv(value)).join(",")}`;
+            }
+          }
+
+          if (chunk) {
+            controller.enqueue(encoder.encode(chunk));
+          }
+
+          lastId = batch[batch.length - 1]!.id;
+          if (batch.length < EXPORT_BATCH_SIZE) break;
+        }
+
+        if (isExcel) {
+          controller.enqueue(encoder.encode(createExcelWorkbookSuffix()));
+        }
+
+        controller.close();
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+  });
+
+  if (isExcel) {
+    return new NextResponse(stream, {
       headers: {
         "Content-Type": "application/vnd.ms-excel; charset=utf-8",
         "Content-Disposition": `attachment; filename="${filenameBase}-responses.xls"`,
@@ -79,11 +160,7 @@ export async function GET(
     });
   }
 
-  const csv = [header, ...rows]
-    .map((row) => row.map((value) => escapeCsv(value)).join(","))
-    .join("\r\n");
-
-  return new NextResponse(`\uFEFF${csv}`, {
+  return new NextResponse(stream, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${filenameBase}-responses.csv"`,

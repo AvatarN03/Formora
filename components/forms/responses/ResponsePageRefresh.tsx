@@ -3,22 +3,32 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-const refreshIntervalMs = 5 * 60 * 1000;
+const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+const VISIBILITY_REFRESH_COOLDOWN_MS = 60 * 1000;
 
 export default function ResponsePageRefresh() {
   const router = useRouter();
 
   useEffect(() => {
-    const refresh = () => {
-      if (document.visibilityState === "visible") router.refresh();
+    let lastRefreshAt = Date.now();
+
+    const triggerRefresh = (force = false) => {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (!force && now - lastRefreshAt < VISIBILITY_REFRESH_COOLDOWN_MS) {
+        return;
+      }
+      lastRefreshAt = now;
+      router.refresh();
     };
 
-    const interval = window.setInterval(refresh, refreshIntervalMs);
-    document.addEventListener("visibilitychange", refresh);
+    const interval = window.setInterval(() => triggerRefresh(true), REFRESH_INTERVAL_MS);
+    const handleVisibilityChange = () => triggerRefresh(false);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {
       window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", refresh);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [router]);
 
