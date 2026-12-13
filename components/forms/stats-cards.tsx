@@ -7,7 +7,7 @@ import {
 
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { getFormStats } from "@/actions/form";
+import { getFormStats } from "@/lib/form-queries";
 
 interface StatsCardsProps {
   userId: string;

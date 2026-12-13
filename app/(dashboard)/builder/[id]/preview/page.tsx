@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 
-import { getFormById } from "@/actions/form";
+import { getFormById } from "@/lib/form-queries";
 import { parseFormElements } from "@/lib/form-validation";
 import { buttonVariants } from "@/components/ui/button";
 import FormPreview from "@/components/builder/FormPreview";

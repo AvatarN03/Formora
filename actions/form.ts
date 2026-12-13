@@ -7,12 +7,15 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypt
 import { Prisma } from "@prisma/client";
 
 import prisma from "@/lib/prisma";
-import { computeFormRates } from "@/lib/form-metrics";
-import { validateContent, validateSubmission } from "@/lib/form-validation";
+import {
+  parseFormId,
+  validateContent,
+  validateShareURL,
+  validateSubmission,
+} from "@/lib/form-validation";
 import {
   getClientIp,
   hashIpAddress,
-  isPrefetchRequest,
   isPublicIp,
   RESPONSE_POLICIES,
   type FormResponsePolicy,
@@ -23,14 +26,6 @@ import {
   formSchema,
   type FormValues,
 } from "@/schemas/form";
-
-function parseFormId(id: string) {
-  const formId = Number(id);
-  if (!Number.isSafeInteger(formId) || formId <= 0) {
-    throw new Error("Form not found");
-  }
-  return formId;
-}
 
 function isUniqueConstraintError(error: unknown) {
   if (
@@ -46,65 +41,6 @@ function isUniqueConstraintError(error: unknown) {
       "code" in error &&
       error.code === "23505",
   );
-}
-
-export async function getFormStats(userId: string) {
-  const { userId: authenticatedUserId } = await auth();
-
-  if (!authenticatedUserId || authenticatedUserId !== userId) {
-    throw new Error("Unauthorized");
-  }
-
-  const stats = await prisma.form.aggregate({
-    where: { userId },
-    _sum: {
-      visits: true,
-      submissions: true,
-    },
-    _count: {
-      id: true,
-    },
-  });
-
-  const totalForms = stats._count.id ?? 0;
-  const totalVisits = stats._sum.visits ?? 0;
-  const totalSubmissions = stats._sum.submissions ?? 0;
-  const { completionRate: submissionRate, bounceRate } = computeFormRates(
-    totalVisits,
-    totalSubmissions,
-  );
-
-  return {
-    totalForms,
-    totalVisits,
-    totalSubmissions,
-    submissionRate,
-    bounceRate,
-  };
-}
-
-export async function getForms(userId: string) {
-  const { userId: authenticatedUserId } = await auth();
-
-  if (!authenticatedUserId || authenticatedUserId !== userId) {
-    throw new Error("Unauthorized");
-  }
-
-  return prisma.form.findMany({
-    where: { userId },
-    orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      userId: true,
-      name: true,
-      description: true,
-      published: true,
-      visits: true,
-      submissions: true,
-      shareURL: true,
-      createdAt: true,
-    },
-  });
 }
 
 export const createForm = async (data: FormValues) => {
@@ -144,110 +80,6 @@ export const createForm = async (data: FormValues) => {
   }
 }
 
-
-export const getFormById = async (id: string) => {
-  const { userId } = await auth();
-
-  if (!userId) {
-    throw new Error("Unauthorized");
-  }
-
-  const formId = parseFormId(id);
-  const form = await prisma.form.findUnique({
-    where: { id: formId, userId },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      published: true,
-      responsePolicy: true,
-      rateLimitPerHour: true,
-      content: true,
-      publishedContent: true,
-    },
-  });
-
-  if (!form) {
-    throw new Error("Form not found");
-  }
-
-  return form;
-};
-
-export const getFormResponses = async (id: string) => {
-  const { userId } = await auth();
-
-  if (!userId) {
-    throw new Error("Unauthorized");
-  }
-
-  const formId = parseFormId(id);
-  const form = await prisma.form.findFirst({
-    where: { id: formId, userId },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      content: true,
-      publishedContent: true,
-      visits: true,
-      submissions: true,
-      shareURL: true,
-      published: true,
-      responsePolicy: true,
-      rateLimitPerHour: true,
-      formSubmissions: {
-        orderBy: { createdAt: "desc" },
-        select: {
-          id: true,
-          content: true,
-          createdAt: true,
-          ipHash: true,
-          locationLabel: true,
-        },
-      },
-    },
-  });
-
-  if (!form) {
-    throw new Error("Form not found");
-  }
-
-  return {
-    ...form,
-    content: form.publishedContent ?? form.content,
-  };
-};
-
-export const getPublishedFormByShareURL = async (shareURL: string) => {
-  validateShareURL(shareURL);
-
-  const form = await prisma.form.findFirst({
-    where: { shareURL, published: true },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      content: true,
-      publishedContent: true,
-      responsePolicy: true,
-    },
-  });
-
-  if (!form) {
-    throw new Error("Published form not found");
-  }
-
-  const requestHeaders = await headers();
-  if (!isPrefetchRequest(requestHeaders)) {
-    await prisma.form.update({
-      where: { id: form.id },
-      data: { visits: { increment: 1 } },
-    });
-  }
-
-  return form;
-};
 
 export const updateFormName = async (id: string, name: string) => {
   const { userId } = await auth();
@@ -316,6 +148,7 @@ export const updateFormDescription = async (id: string, description: string) => 
 
   revalidatePath(`/builder/${id}`);
   revalidatePath(`/builder/${id}/preview`);
+  revalidatePath(`/forms/${id}`);
   revalidatePath("/console");
   return trimmedDescription;
 };
@@ -433,6 +266,7 @@ export const updateFormResponsePolicy = async (
   }
 
   revalidatePath(`/builder/${id}`);
+  revalidatePath(`/forms/${id}`);
   revalidatePath("/console");
 };
 
@@ -458,16 +292,9 @@ export const updateFormRateLimit = async (id: string, rateLimitPerHour: number) 
   }
 
   revalidatePath(`/builder/${id}`);
+  revalidatePath(`/forms/${id}`);
   revalidatePath("/console");
 };
-
-const shareURLPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function validateShareURL(shareURL: string) {
-  if (typeof shareURL !== "string" || !shareURLPattern.test(shareURL)) {
-    throw new Error("Invalid form link");
-  }
-}
 
 export const saveFormContent = async (id: string, content: string) => {
   const { userId } = await auth();
@@ -526,6 +353,7 @@ export const publishForm = async (id: string, content: string) => {
 
   revalidatePath(`/builder/${id}`);
   revalidatePath(`/builder/${id}/preview`);
+  revalidatePath(`/forms/${id}`);
   revalidatePath("/console");
 
   return shareURL;

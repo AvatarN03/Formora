@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 
-import { getFormById } from '@/actions/form'
+import { getFormById } from '@/lib/form-queries'
 
 import FormBuilder from '@/components/builder/FormBuilder'
 

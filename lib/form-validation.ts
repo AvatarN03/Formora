@@ -62,6 +62,23 @@ export const MAX_FORM_ELEMENTS = 200;
 export const MAX_REGEX_PATTERN_LENGTH = 256;
 export const MAX_SUBMISSION_PAYLOAD_LENGTH = 100_000;
 
+const shareURLPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export function parseFormId(id: string): number {
+  const formId = Number(id);
+  if (!Number.isSafeInteger(formId) || formId <= 0) {
+    throw new Error("Form not found");
+  }
+  return formId;
+}
+
+export function validateShareURL(shareURL: string): void {
+  if (typeof shareURL !== "string" || !shareURLPattern.test(shareURL)) {
+    throw new Error("Invalid form link");
+  }
+}
+
 export function createUniqueId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
     return crypto.randomUUID();

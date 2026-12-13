@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { Inbox, Pencil, ShieldCheck } from "lucide-react";
 import { auth } from "@clerk/nextjs/server";
 
-import { getFormResponses } from "@/actions/form";
+import { getFormResponses } from "@/lib/form-queries";
 import { computeFormRates } from "@/lib/form-metrics";
 import {
   getResponseColumns,
@@ -58,7 +58,11 @@ export default async function FormResponsesPage({
   const responses = form.formSubmissions.map((submission) =>
     parseResponse(submission.content),
   );
-  const columns = mergeHistoricalResponseColumns(baseColumns, responses);
+  const columns = mergeHistoricalResponseColumns(
+    baseColumns,
+    responses,
+    form.draftContent,
+  );
   const insights = getResponseInsights(columns, responses);
 
   const totalSubmissions = form.formSubmissions.length;

@@ -4,8 +4,10 @@ import { describe, it } from "node:test";
 import {
   MAX_FORM_CONTENT_LENGTH,
   parseFormElements,
+  parseFormId,
   validateContent,
   validateFormSubmissionValues,
+  validateShareURL,
   validateSubmission,
 } from "../lib/form-validation.ts";
 import {
@@ -181,5 +183,22 @@ describe("formSchema description limit", () => {
     const result = formSchema.safeParse({ name: "Feedback", description: tooLong });
     assert.equal(result.success, false);
     assert.equal(formDescriptionSchema.safeParse(tooLong).success, false);
+  });
+});
+
+describe("parseFormId & validateShareURL", () => {
+  it("parses positive safe integers and rejects invalid IDs", () => {
+    assert.equal(parseFormId("42"), 42);
+    assert.throws(() => parseFormId("0"), /Form not found/);
+    assert.throws(() => parseFormId("-1"), /Form not found/);
+    assert.throws(() => parseFormId("1.5"), /Form not found/);
+    assert.throws(() => parseFormId("abc"), /Form not found/);
+  });
+
+  it("validates UUID v1-v5 share links", () => {
+    assert.doesNotThrow(() =>
+      validateShareURL("550e8400-e29b-41d4-a716-446655440000"),
+    );
+    assert.throws(() => validateShareURL("not-a-uuid"), /Invalid form link/);
   });
 });
