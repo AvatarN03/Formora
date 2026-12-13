@@ -59,6 +59,16 @@ describe("validateContent", () => {
       { id: "r1", type: "Radio", extraAttributes: { options: ["Yes", "   "] } },
     ]);
     assert.throws(() => validateContent(blankOption, true), /cannot be blank/);
+
+    const emptySelect = JSON.stringify([
+      { id: "s2", type: "Select", extraAttributes: { options: [] } },
+    ]);
+    assert.throws(() => validateContent(emptySelect, true), /at least one option/);
+
+    const missingRadioOptions = JSON.stringify([
+      { id: "r2", type: "Radio", extraAttributes: {} },
+    ]);
+    assert.throws(() => validateContent(missingRadioOptions, true), /at least one option/);
   });
 });
 

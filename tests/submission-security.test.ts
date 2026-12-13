@@ -72,6 +72,14 @@ describe("getClientIp", () => {
       "198.51.100.42",
     );
 
+    const spoofedPrepend = makeHeaders({
+      "x-forwarded-for": "203.0.113.1, 198.51.100.42, 10.0.0.1",
+    });
+    assert.equal(
+      getClientIp(spoofedPrepend, { trustProxyHeaders: true, nodeEnv: "production" }),
+      "198.51.100.42",
+    );
+
     const empty = makeHeaders({});
     assert.equal(
       getClientIp(empty, { trustProxyHeaders: true, nodeEnv: "development" }),

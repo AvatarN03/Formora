@@ -74,6 +74,7 @@ export default function FormSubmitComponent({
   const [duplicateReason, setDuplicateReason] = useState<"browser" | "ip">(
     responsePolicy === "ONE_PER_IP" ? "ip" : "browser",
   );
+  const [networkUnverified, setNetworkUnverified] = useState(false);
 
   useEffect(() => {
     if (!isRestrictedPolicy) {
@@ -99,11 +100,16 @@ export default function FormSubmitComponent({
             result.reason ?? (responsePolicy === "ONE_PER_IP" ? "ip" : "browser"),
           );
           setSubmitted(true);
-        } else if (hasLocalMarker) {
-          try {
-            window.localStorage.removeItem(storageKey);
-          } catch {
-            // Ignore storage errors when clearing stale markers.
+        } else {
+          if (result.networkUnverified) {
+            setNetworkUnverified(true);
+          }
+          if (hasLocalMarker) {
+            try {
+              window.localStorage.removeItem(storageKey);
+            } catch {
+              // Ignore storage errors when clearing stale markers.
+            }
           }
         }
       })
@@ -240,6 +246,15 @@ export default function FormSubmitComponent({
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-6">
+          {networkUnverified ? (
+            <Alert variant="destructive">
+              <AlertTitle>Network verification unavailable</AlertTitle>
+              <AlertDescription>
+                This form enforces one response per IP address, but your network address could not be verified.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
           <FormFieldsRenderer
             elements={content}
             values={formValues}
@@ -259,7 +274,7 @@ export default function FormSubmitComponent({
           <div className="pt-2">
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || networkUnverified}
               className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-2xs transition-colors hover:bg-primary/90 disabled:opacity-60"
             >
               {isSubmitting ? (

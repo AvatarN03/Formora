@@ -46,6 +46,22 @@ function firstValidIpFromList(headerValue: string | null): string | null {
   return null;
 }
 
+function lastPublicOrValidIpFromList(headerValue: string | null): string | null {
+  if (!headerValue) return null;
+
+  const validIps: string[] = [];
+  for (const part of headerValue.split(",")) {
+    const valid = normalizeIp(part);
+    if (valid) validIps.push(valid);
+  }
+
+  for (let i = validIps.length - 1; i >= 0; i -= 1) {
+    if (isPublicIp(validIps[i])) return validIps[i];
+  }
+
+  return validIps[validIps.length - 1] ?? null;
+}
+
 /**
  * Resolves the client IP from trusted platform headers first, then proxy
  * headers unless TRUST_PROXY_IP_HEADERS=false. In local development without
@@ -67,7 +83,7 @@ export function getClientIp(
   if (trustProxyHeaders) {
     const proxyIp =
       normalizeIp(requestHeaders.get("x-real-ip")) ??
-      firstValidIpFromList(requestHeaders.get("x-forwarded-for"));
+      lastPublicOrValidIpFromList(requestHeaders.get("x-forwarded-for"));
 
     if (proxyIp) return proxyIp;
   }

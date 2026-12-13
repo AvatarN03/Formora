@@ -424,6 +424,8 @@ async function getClientLocationLabel(requestHeaders: Headers, ip: string | null
 }
 
 const browserTokenCookieName = "formora_browser_token";
+const rateLimitCookiePrefix = "formora_rl_";
+const oneHourMs = 60 * 60 * 1000;
 
 function getBrowserTokenSecret() {
   if (process.env.SUBMISSION_COOKIE_SECRET) {
@@ -445,21 +447,69 @@ function signBrowserToken(token: string) {
   return createHmac("sha256", getBrowserTokenSecret()).update(token).digest("hex");
 }
 
-function readSignedBrowserToken(cookieStore: Awaited<ReturnType<typeof cookies>>) {
-  const stored = cookieStore.get(browserTokenCookieName)?.value;
+function verifySignedPayload(stored: string | undefined): string | null {
   if (!stored) return null;
 
   const separator = stored.lastIndexOf(".");
-  const token = separator > 0 ? stored.slice(0, separator) : "";
+  const payload = separator > 0 ? stored.slice(0, separator) : "";
   const signature = separator > 0 ? stored.slice(separator + 1) : "";
-  if (!token || !signature) return null;
+  if (!payload || !signature) return null;
 
-  const expectedSignature = signBrowserToken(token);
+  const expectedSignature = signBrowserToken(payload);
   const sigBuf = Buffer.from(signature, "utf8");
   const expectedBuf = Buffer.from(expectedSignature, "utf8");
   if (sigBuf.length !== expectedBuf.length) return null;
 
-  return timingSafeEqual(sigBuf, expectedBuf) ? token : null;
+  return timingSafeEqual(sigBuf, expectedBuf) ? payload : null;
+}
+
+function readSignedBrowserToken(cookieStore: Awaited<ReturnType<typeof cookies>>) {
+  return verifySignedPayload(cookieStore.get(browserTokenCookieName)?.value);
+}
+
+function readSignedRateLimitTimestamps(
+  cookieStore: Awaited<ReturnType<typeof cookies>>,
+  formId: number,
+  nowMs: number,
+): number[] {
+  const payload = verifySignedPayload(
+    cookieStore.get(`${rateLimitCookiePrefix}${formId}`)?.value,
+  );
+  if (!payload) return [];
+
+  try {
+    const parsed: unknown = JSON.parse(payload);
+    if (!Array.isArray(parsed)) return [];
+    const windowStart = nowMs - oneHourMs;
+    return parsed.filter(
+      (ts): ts is number =>
+        typeof ts === "number" &&
+        Number.isFinite(ts) &&
+        ts >= windowStart &&
+        ts <= nowMs + 5_000,
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writeSignedRateLimitTimestamps(
+  cookieStore: Awaited<ReturnType<typeof cookies>>,
+  formId: number,
+  timestamps: number[],
+) {
+  const payload = JSON.stringify(timestamps);
+  cookieStore.set(
+    `${rateLimitCookiePrefix}${formId}`,
+    `${payload}.${signBrowserToken(payload)}`,
+    {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 60 * 60,
+      path: "/",
+    },
+  );
 }
 
 function readOrCreateBrowserToken(cookieStore: Awaited<ReturnType<typeof cookies>>) {
@@ -479,7 +529,11 @@ function readOrCreateBrowserToken(cookieStore: Awaited<ReturnType<typeof cookies
 
 export const getSubmissionStatus = async (
   shareURL: string,
-): Promise<{ alreadySubmitted: boolean; reason?: "browser" | "ip" }> => {
+): Promise<{
+  alreadySubmitted: boolean;
+  reason?: "browser" | "ip";
+  networkUnverified?: boolean;
+}> => {
   validateShareURL(shareURL);
 
   const form = await prisma.form.findFirst({
@@ -495,6 +549,7 @@ export const getSubmissionStatus = async (
   const browserToken = readSignedBrowserToken(cookieStore);
   const browserTokenHash = browserToken ? hashSubmissionKey(browserToken) : null;
 
+  let networkUnverified = false;
   if (form.responsePolicy === "ONE_PER_IP") {
     const ipHash = hashClientIp(getClientIp(await headers()));
 
@@ -506,11 +561,16 @@ export const getSubmissionStatus = async (
       if (existingByIp) {
         return { alreadySubmitted: true, reason: "ip" };
       }
+    } else {
+      networkUnverified = true;
     }
   }
 
   if (!browserTokenHash) {
-    return { alreadySubmitted: false };
+    return {
+      alreadySubmitted: false,
+      ...(networkUnverified ? { networkUnverified: true } : {}),
+    };
   }
 
   const existingByBrowser = await prisma.formSubmission.findFirst({
@@ -523,7 +583,10 @@ export const getSubmissionStatus = async (
 
   return existingByBrowser
     ? { alreadySubmitted: true, reason: "browser" }
-    : { alreadySubmitted: false };
+    : {
+        alreadySubmitted: false,
+        ...(networkUnverified ? { networkUnverified: true } : {}),
+      };
 };
 
 export const submitForm = async (
@@ -582,6 +645,18 @@ export const submitForm = async (
     ? hashSubmissionKey(readOrCreateBrowserToken(cookieStore))
     : null;
 
+  const nowMs = Date.now();
+  const fallbackRateTimestamps =
+    !ipHash && form.responsePolicy !== "ONE_PER_IP" && form.rateLimitPerHour > 0
+      ? readSignedRateLimitTimestamps(cookieStore, form.id, nowMs)
+      : null;
+
+  if (fallbackRateTimestamps && fallbackRateTimestamps.length >= form.rateLimitPerHour) {
+    throw new Error(
+      "This form has reached its hourly response limit for your network. Please try again later.",
+    );
+  }
+
   try {
     const result = await prisma.$transaction(async (tx) => {
       // Serialize concurrent submissions from the same IP so strict IP limits
@@ -614,20 +689,32 @@ export const submitForm = async (
             return { duplicate: true as const, reason: "browser" as const };
           }
         }
-      } else if (ipHash && form.rateLimitPerHour > 0) {
-        const windowStart = new Date(Date.now() - 60 * 60 * 1000);
-        const recentSubmissions = await tx.formSubmission.count({
-          where: {
-            formId: form.id,
-            ipHash,
-            createdAt: { gte: windowStart },
-          },
-        });
+      } else {
+        if (form.responsePolicy === "ONE_PER_BROWSER" && browserTokenHash) {
+          const existingByBrowser = await tx.formSubmission.findFirst({
+            where: { formId: form.id, browserTokenHash },
+            select: { id: true },
+          });
+          if (existingByBrowser) {
+            return { duplicate: true as const, reason: "browser" as const };
+          }
+        }
 
-        if (recentSubmissions >= form.rateLimitPerHour) {
-          throw new Error(
-            "This form has reached its hourly response limit for your network. Please try again later.",
-          );
+        if (ipHash && form.rateLimitPerHour > 0) {
+          const windowStart = new Date(nowMs - oneHourMs);
+          const recentSubmissions = await tx.formSubmission.count({
+            where: {
+              formId: form.id,
+              ipHash,
+              createdAt: { gte: windowStart },
+            },
+          });
+
+          if (recentSubmissions >= form.rateLimitPerHour) {
+            throw new Error(
+              "This form has reached its hourly response limit for your network. Please try again later.",
+            );
+          }
         }
       }
 
@@ -652,6 +739,12 @@ export const submitForm = async (
     });
 
     if (!result.duplicate) {
+      if (fallbackRateTimestamps) {
+        writeSignedRateLimitTimestamps(cookieStore, form.id, [
+          ...fallbackRateTimestamps,
+          nowMs,
+        ]);
+      }
       revalidatePath(`/forms/${form.id}`);
       revalidatePath("/console");
     }

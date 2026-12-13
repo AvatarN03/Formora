@@ -217,6 +217,11 @@ function validateElementAttributes(type: string, extraAttributes: unknown) {
       if (new Set(trimmed).size !== trimmed.length) {
         throw new Error("Field options must be unique");
       }
+      if ((type === "Select" || type === "Radio") && trimmed.length === 0) {
+        throw new Error("Select and Radio fields require at least one option");
+      }
+    } else if (type === "Select" || type === "Radio") {
+      throw new Error("Select and Radio fields require at least one option");
     }
   }
 }

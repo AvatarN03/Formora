@@ -332,7 +332,7 @@ export const SelectFormElement: FormElement = {
         label="Helper text"
       />
       <RequiredProperty element={element} updateElement={updateElement!} />
-      <OptionsProperty element={element} updateElement={updateElement!} minOptions={0} />
+      <OptionsProperty element={element} updateElement={updateElement!} minOptions={1} />
     </PropertiesGroup>
   ),
 };
@@ -435,8 +435,10 @@ export const CheckboxFormElement: FormElement = {
     const helperText = String(element.extraAttributes?.helperText ?? "");
     const required = Boolean(element.extraAttributes?.required);
     const rawOptions = element.extraAttributes?.options;
-    const hasOptions = Array.isArray(rawOptions) && rawOptions.length > 0;
-    const options = hasOptions ? (rawOptions as string[]) : [];
+    const options = Array.isArray(rawOptions)
+      ? rawOptions.filter((opt): opt is string => typeof opt === "string")
+      : [];
+    const hasOptions = options.length > 0;
 
     return (
       <div className="w-full rounded-lg border border-border/70 bg-card/90 p-4 shadow-2xs">
@@ -581,7 +583,7 @@ export const RadioFormElement: FormElement = {
         label="Helper text"
       />
       <RequiredProperty element={element} updateElement={updateElement!} />
-      <OptionsProperty element={element} updateElement={updateElement!} minOptions={0} />
+      <OptionsProperty element={element} updateElement={updateElement!} minOptions={1} />
     </PropertiesGroup>
   ),
 };
