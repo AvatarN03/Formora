@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 
 import {
   MAX_FORM_CONTENT_LENGTH,
+  isSafeRegexPattern,
   parseFormElements,
   parseFormId,
   validateContent,
@@ -12,6 +13,7 @@ import {
 } from "../lib/form-validation.ts";
 import {
   FORM_DESCRIPTION_MAX_LENGTH,
+  FORM_NAME_MAX_LENGTH,
   formDescriptionSchema,
   formSchema,
 } from "../schemas/form.ts";
@@ -193,6 +195,55 @@ describe("formSchema description limit", () => {
     const result = formSchema.safeParse({ name: "Feedback", description: tooLong });
     assert.equal(result.success, false);
     assert.equal(formDescriptionSchema.safeParse(tooLong).success, false);
+  });
+
+  it("enforces max length on form name", () => {
+    const exact = "a".repeat(FORM_NAME_MAX_LENGTH);
+    assert.equal(formSchema.safeParse({ name: exact }).success, true);
+
+    const tooLong = "a".repeat(FORM_NAME_MAX_LENGTH + 1);
+    assert.equal(formSchema.safeParse({ name: tooLong }).success, false);
+  });
+});
+
+describe("hardened validation edge cases", () => {
+  it("rejects quantified alternation ReDoS patterns and non-integer text length bounds", () => {
+    assert.equal(isSafeRegexPattern("(a|aa)+").valid, false);
+    assert.equal(isSafeRegexPattern("^[A-Z]{2}-\\d{3}$").valid, true);
+
+    assert.throws(
+      () =>
+        validateContent(
+          JSON.stringify([
+            {
+              id: "bio",
+              type: "TextField",
+              extraAttributes: { minLength: -1 },
+            },
+          ]),
+          true,
+        ),
+      /non-negative integer/,
+    );
+  });
+
+  it("rejects non-decimal NumberField formats like hex or binary literals", () => {
+    const formContent = JSON.stringify([
+      { id: "qty", type: "NumberField", extraAttributes: { min: "0", max: "100" } },
+    ]);
+
+    assert.throws(
+      () => validateSubmission(formContent, JSON.stringify({ qty: "0x10" })),
+      /Invalid number field value/,
+    );
+    assert.throws(
+      () => validateSubmission(formContent, JSON.stringify({ qty: "0b101" })),
+      /Invalid number field value/,
+    );
+    assert.equal(
+      validateSubmission(formContent, JSON.stringify({ qty: " 42.5 " })),
+      JSON.stringify({ qty: "42.5" }),
+    );
   });
 });
 

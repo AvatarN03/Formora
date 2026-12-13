@@ -22,6 +22,7 @@ import {
 } from "@/lib/submission-security";
 import {
   FORM_DESCRIPTION_MAX_LENGTH,
+  FORM_NAME_MAX_LENGTH,
   formDescriptionSchema,
   formSchema,
   type FormValues,
@@ -195,6 +196,13 @@ export const deleteForm = async (id: string) => {
   revalidatePath("/console");
 };
 
+function buildDuplicateFormName(sourceName: string, suffixNumber: number | null) {
+  const suffixLabel = suffixNumber === null ? " (Copy)" : ` (Copy ${suffixNumber})`;
+  const maxBaseLength = Math.max(1, FORM_NAME_MAX_LENGTH - suffixLabel.length);
+  const baseName = sourceName.trim().slice(0, maxBaseLength).trimEnd() || "Form";
+  return `${baseName}${suffixLabel}`.slice(0, FORM_NAME_MAX_LENGTH);
+}
+
 export const duplicateForm = async (id: string) => {
   const { userId } = await auth();
 
@@ -205,6 +213,13 @@ export const duplicateForm = async (id: string) => {
   const formId = parseFormId(id);
   const source = await prisma.form.findFirst({
     where: { id: formId, userId },
+    select: {
+      name: true,
+      description: true,
+      content: true,
+      responsePolicy: true,
+      rateLimitPerHour: true,
+    },
   });
 
   if (!source) {
@@ -217,28 +232,48 @@ export const duplicateForm = async (id: string) => {
   });
   const existingNames = new Set(existingForms.map((item) => item.name));
 
-  let copyName = `${source.name} (Copy)`;
-  let suffix = 2;
+  let suffixNumber: number | null = null;
+  let copyName = buildDuplicateFormName(source.name, suffixNumber);
   while (existingNames.has(copyName)) {
-    copyName = `${source.name} (Copy ${suffix})`;
-    suffix += 1;
+    suffixNumber = suffixNumber === null ? 2 : suffixNumber + 1;
+    copyName = buildDuplicateFormName(source.name, suffixNumber);
   }
 
-  const created = await prisma.form.create({
-    data: {
-      userId,
-      name: copyName,
-      description: source.description,
-      content: source.content,
-      responsePolicy: source.responsePolicy,
-      rateLimitPerHour: source.rateLimitPerHour,
-      published: false,
-    },
-    select: { id: true },
-  });
+  const maxAttempts = 5;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      const created = await prisma.form.create({
+        data: {
+          userId,
+          name: copyName,
+          description: source.description,
+          content: source.content,
+          responsePolicy: source.responsePolicy,
+          rateLimitPerHour: source.rateLimitPerHour,
+          published: false,
+        },
+        select: { id: true },
+      });
 
-  revalidatePath("/console");
-  return created.id;
+      revalidatePath("/console");
+      return created.id;
+    } catch (error) {
+      if (!isUniqueConstraintError(error) || attempt === maxAttempts - 1) {
+        if (isUniqueConstraintError(error)) {
+          throw new Error("Could not generate a unique copy name. Please try again.");
+        }
+        throw error;
+      }
+
+      existingNames.add(copyName);
+      do {
+        suffixNumber = suffixNumber === null ? 2 : suffixNumber + 1;
+        copyName = buildDuplicateFormName(source.name, suffixNumber);
+      } while (existingNames.has(copyName));
+    }
+  }
+
+  throw new Error("Could not generate a unique copy name. Please try again.");
 };
 
 export const updateFormResponsePolicy = async (

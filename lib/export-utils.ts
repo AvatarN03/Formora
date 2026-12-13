@@ -1,5 +1,5 @@
 export function sanitizeSpreadsheetCell(value: string) {
-  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /^(?:[=+\-@\t\r\n]|\s+[=+\-@])/.test(value) ? `'${value}` : value;
 }
 
 export function escapeCsv(value: string) {
@@ -7,8 +7,12 @@ export function escapeCsv(value: string) {
   return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
+const DISALLOWED_XML_CONTROL_CHARS =
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g;
+
 export function escapeXml(value: string) {
   return value
+    .replace(DISALLOWED_XML_CONTROL_CHARS, "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")

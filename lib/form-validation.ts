@@ -90,6 +90,8 @@ export function createUniqueId(): string {
 
 const nestedQuantifierPattern =
   /\((?:[^()\\]|\\.)*[+*](?:[^()\\]|\\.)*\)\s*(?:[+*]|\{\s*\d)/;
+const quantifiedAlternationPattern =
+  /\((?:[^()\\]|\\.)*\|(?:[^()\\]|\\.)*\)\s*(?:[+*]|\{\s*\d)/;
 
 export function isSafeRegexPattern(pattern: string): {
   valid: boolean;
@@ -102,10 +104,13 @@ export function isSafeRegexPattern(pattern: string): {
     };
   }
 
-  if (nestedQuantifierPattern.test(pattern)) {
+  if (
+    nestedQuantifierPattern.test(pattern) ||
+    quantifiedAlternationPattern.test(pattern)
+  ) {
     return {
       valid: false,
-      reason: "Regex pattern contains nested quantifiers that may be unsafe",
+      reason: "Regex pattern contains nested quantifiers or repeated alternations that may be unsafe",
     };
   }
 
@@ -148,10 +153,16 @@ function validateElementAttributes(type: string, extraAttributes: unknown) {
   if (type === "TextField" || type === "TextArea") {
     const rawMin = attributes.minLength;
     const rawMax = attributes.maxLength;
-    const minLen =
-      rawMin !== "" && rawMin !== undefined ? Number(rawMin) : Number.NaN;
-    const maxLen =
-      rawMax !== "" && rawMax !== undefined ? Number(rawMax) : Number.NaN;
+    const hasMin = rawMin !== "" && rawMin !== undefined && rawMin !== null;
+    const hasMax = rawMax !== "" && rawMax !== undefined && rawMax !== null;
+    const minLen = hasMin ? Number(rawMin) : Number.NaN;
+    const maxLen = hasMax ? Number(rawMax) : Number.NaN;
+    if (hasMin && (!Number.isInteger(minLen) || minLen < 0)) {
+      throw new Error("Minimum length must be a non-negative integer");
+    }
+    if (hasMax && (!Number.isInteger(maxLen) || maxLen < 0)) {
+      throw new Error("Maximum length must be a non-negative integer");
+    }
     if (
       Number.isFinite(minLen) &&
       minLen > 0 &&
@@ -501,10 +512,14 @@ export function validateFormSubmissionValues(
         break;
       }
       case "NumberField": {
-        const numericValue = Number(value);
+        if (typeof value !== "string" || value.length > 100) {
+          errors[id] = "Invalid number field value";
+          break;
+        }
+        const trimmedNumber = value.trim();
+        const numericValue = Number(trimmedNumber);
         if (
-          typeof value !== "string" ||
-          value.length > 100 ||
+          !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(trimmedNumber) ||
           !Number.isFinite(numericValue)
         ) {
           errors[id] = "Invalid number field value";
@@ -526,7 +541,7 @@ export function validateFormSubmissionValues(
           errors[id] = `Value must be at most ${max}`;
           break;
         }
-        normalized[id] = value;
+        normalized[id] = trimmedNumber;
         break;
       }
       case "DatePicker": {
@@ -631,9 +646,6 @@ export function validateSubmission(formContent: string, submissionContent: strin
 
   for (const element of savedElements) {
     if (typeof element.id !== "string") continue;
-    if (elementById.has(element.id)) {
-      throw new Error("The published form contains duplicate field IDs");
-    }
     elementById.set(element.id, element);
   }
 
