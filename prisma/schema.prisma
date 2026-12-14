@@ -29,10 +29,11 @@ model Form {
   submissions Int @default(0)
 
   // shareURL is a unique identifier for the form that can be used to share it with others (public)
-  shareURL        String           @default(uuid())
+  shareURL        String           @unique @default(uuid())
   formSubmissions FormSubmission[]
   
   @@unique([name, userId])
+  @@index([userId])
 }
 
 model FormSubmission {

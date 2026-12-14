@@ -1,7 +1,7 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import {
   Select,

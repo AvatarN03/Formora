@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Pencil } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 interface InlineEditableTextProps {
   value: string;

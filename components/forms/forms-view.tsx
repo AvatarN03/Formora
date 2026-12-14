@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, Search } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import { deleteForm, duplicateForm, unpublishForm } from "@/actions/form";
 import { useCopyPublicLink } from "@/hooks/use-copy-public-link";

@@ -1,6 +1,6 @@
 "use client";
 
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 import { GripVertical, Plus } from "lucide-react";
 import { useDraggable } from "@dnd-kit/react";
 

@@ -42,7 +42,7 @@ import {
 import DesignerDropZone from "./DesignerDropZone";
 import DesignerSidebar from "./DesignerSidebar";
 import { ClearCanvasDialog } from "./ClearCanvasDialog";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 interface DesignerProps {
   formName: string;

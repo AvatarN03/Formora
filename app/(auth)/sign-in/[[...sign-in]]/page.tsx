@@ -11,7 +11,6 @@ export default function SignInPage() {
     <Suspense>
       <SignIn
         fallbackRedirectUrl="/console"
-        forceRedirectUrl="/console"
         appearance={appearance}
       />
     </Suspense>

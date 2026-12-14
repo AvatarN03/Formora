@@ -1,16 +1,19 @@
-import { redirect } from "next/navigation";
-
 import { ClerkProvider } from "@clerk/nextjs";
-import { currentUser } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 
 export default async function DashboardLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const { userId, redirectToSignIn } = await auth();
+  if (!userId) {
+    return redirectToSignIn();
+  }
+
   const user = await currentUser();
   if (!user) {
-    redirect("/sign-in");
+    return redirectToSignIn();
   }
 
   const name =

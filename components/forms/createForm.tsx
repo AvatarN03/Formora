@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/form";
 
 import { createForm } from "@/actions/form";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import {
   FORM_DESCRIPTION_MAX_LENGTH,

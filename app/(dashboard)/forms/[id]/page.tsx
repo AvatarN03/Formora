@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { Inbox, Pencil, ShieldCheck } from "lucide-react";
 import { auth } from "@clerk/nextjs/server";
 
@@ -40,8 +40,8 @@ export default async function FormResponsesPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ tab?: string }>;
 }) {
-  const { userId } = await auth();
-  if (!userId) redirect("/sign-in");
+  const { userId, redirectToSignIn } = await auth();
+  if (!userId) return redirectToSignIn();
 
   const [{ id }, { tab }] = await Promise.all([params, searchParams]);
   let form;

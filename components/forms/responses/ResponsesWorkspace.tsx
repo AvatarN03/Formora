@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { BarChart3, Inbox, ListChecks, Table2 } from "lucide-react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import type { ResponseInsight } from "@/lib/response-analytics";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";

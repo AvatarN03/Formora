@@ -11,7 +11,6 @@ export default function SignUpPage() {
     <Suspense>
       <SignUp
         fallbackRedirectUrl="/console"
-        forceRedirectUrl="/console"
         appearance={appearance}
       />
     </Suspense>

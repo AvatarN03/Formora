@@ -7,10 +7,10 @@ import { StatsCards, StatsCardsSkeleton } from "@/components/forms/stats-cards";
 import CreateForm from "@/components/forms/createForm";
 
 export default async function ConsolePage() {
-  const { userId } = await auth();
+  const { userId, redirectToSignIn } = await auth();
 
   if (!userId) {
-    return null;
+    return redirectToSignIn();
   }
 
   return (

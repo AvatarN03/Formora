@@ -1,7 +1,7 @@
 "use client";
 
 import { useDroppable } from "@dnd-kit/react";
-import { cn } from "cn";
+import { cn } from "@/lib/utils";
 
 import type { FormElement } from "@/components/builder/FormElements";
 

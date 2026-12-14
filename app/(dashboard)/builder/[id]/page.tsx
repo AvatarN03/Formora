@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation'
+import { auth } from '@clerk/nextjs/server'
 
 import { getFormById } from '@/lib/form-queries'
 
@@ -9,6 +10,10 @@ const FormBuilderPage = async ({
 }: {
   params: Promise<{ id: string }>
 }) => {
+  const { userId, redirectToSignIn } = await auth();
+  if (!userId) {
+    return redirectToSignIn();
+  }
 
   const { id } = await params;
   let form;

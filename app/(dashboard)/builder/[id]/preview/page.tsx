@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { auth } from "@clerk/nextjs/server";
 
 import { getFormById } from "@/lib/form-queries";
 import { parseFormElements } from "@/lib/form-validation";
@@ -12,6 +13,11 @@ export default async function FormPreviewPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const { userId, redirectToSignIn } = await auth();
+  if (!userId) {
+    return redirectToSignIn();
+  }
+
   const { id } = await params;
   let form;
   try {
