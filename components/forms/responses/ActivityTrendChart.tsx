@@ -119,27 +119,17 @@ export default function ActivityTrendChart({
 
   return (
     <section className="rounded-2xl border border-border/60 bg-card/75 p-5 shadow-xs">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">
-              Activity trend
-            </p>
-            <span className="rounded-full border border-border/70 bg-muted/60 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
-              {GRANULARITY_LABELS[chart.granularity]}
-            </span>
-          </div>
-          <h2 className="mt-1 text-base font-semibold tracking-tight">
-            Submissions · {PRESET_LABELS[preset]}
-          </h2>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2">
+          <p className="font-mono text-xs font-medium tabular-nums text-muted-foreground">
+            {chart.total.toLocaleString()} response{chart.total === 1 ? "" : "s"}
+          </p>
+          <span className="rounded-full border border-border/70 bg-muted/60 px-2 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-muted-foreground">
+            {GRANULARITY_LABELS[chart.granularity]}
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-          <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-            {chart.total.toLocaleString()} response{chart.total === 1 ? "" : "s"}
-          </span>
-
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-end gap-2">
             <Select
               value={preset}
               onValueChange={(value) => {
@@ -197,7 +187,6 @@ export default function ActivityTrendChart({
                 </PopoverContent>
               </Popover>
             ) : null}
-          </div>
         </div>
       </div>
 

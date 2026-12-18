@@ -1,14 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
+
 import { Inbox, Search } from "lucide-react";
 
-import {
-  CHOICE_FIELD_TYPES,
-  type ResponseInsight,
-} from "@/lib/response-analytics";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+
+import { CHOICE_FIELD_TYPES } from "@/lib/response-analytics";
+
+import type { ResponseInsight } from "@/lib/response-analytics";
 
 export default function QuestionInsightsGrid({
   insights,
@@ -59,38 +60,28 @@ export default function QuestionInsightsGrid({
 
   return (
     <section>
-      <div className="flex flex-col gap-3 border-b border-border/50 pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary">
-            Response overview
-          </p>
-          <h2 className="mt-1 text-xl font-semibold tracking-tight">
-            Question insights
-          </h2>
-        </div>
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="font-mono text-xs font-medium tabular-nums text-muted-foreground">
+          {filteredInsights.length === insights.length
+            ? `${insights.length.toLocaleString()} question${insights.length === 1 ? "" : "s"} · ${totalSubmissions.toLocaleString()} response${totalSubmissions === 1 ? "" : "s"}`
+            : `${filteredInsights.length.toLocaleString()} of ${insights.length.toLocaleString()} questions · ${totalSubmissions.toLocaleString()} response${totalSubmissions === 1 ? "" : "s"}`}
+        </p>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
-            {filteredInsights.length} of {insights.length} question
-            {insights.length === 1 ? "" : "s"} · {totalSubmissions.toLocaleString()} submission
-            {totalSubmissions === 1 ? "" : "s"}
-          </p>
-          {insights.length > 6 ? (
-            <div className="relative w-full sm:w-56">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Filter questions..."
-                aria-label="Filter questions"
-                className="h-8 rounded-lg border-border/70 bg-card/80 pl-8 text-xs"
-              />
-            </div>
-          ) : null}
-        </div>
+        {insights.length > 6 ? (
+          <div className="relative w-full sm:w-56">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Filter questions..."
+              aria-label="Filter questions"
+              className="h-8 rounded-lg border-border/70 bg-card/80 pl-8 text-xs"
+            />
+          </div>
+        ) : null}
       </div>
 
       {filteredInsights.length === 0 ? (
@@ -155,7 +146,7 @@ export default function QuestionInsightsGrid({
                           <Progress
                             value={item.count > 0 ? Math.max(4, item.percent) : 0}
                             aria-label={`${item.label} selections`}
-                            className="gap-0 [&_[data-slot=progress-track]]:h-1.5"
+                            className="gap-0 **:data-[slot=progress-track]:h-1.5"
                           />
                         </div>
                       ))}
@@ -197,7 +188,7 @@ export default function QuestionInsightsGrid({
                             <Progress
                               value={item.count > 0 ? Math.max(4, item.percent) : 0}
                               aria-label={`Rating ${item.label}`}
-                              className="flex-1 gap-0 [&_[data-slot=progress-track]]:h-1.5"
+                              className="flex-1 gap-0 **:data-[slot=progress-track]:h-1.5"
                             />
                             <span className="w-12 shrink-0 text-right font-mono text-[10px] tabular-nums text-foreground">
                               {item.count}

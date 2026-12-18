@@ -1,18 +1,11 @@
-"use client";
+import { SignInView } from "@/components/auth/auth-views";
 
-import { Suspense } from "react";
-import { SignIn } from "@clerk/nextjs";
-import { useAuthAppearance } from "@/lib/auth-appearance";
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Sign In",
+};
 
 export default function SignInPage() {
-  const appearance = useAuthAppearance();
-
-  return (
-    <Suspense>
-      <SignIn
-        fallbackRedirectUrl="/console"
-        appearance={appearance}
-      />
-    </Suspense>
-  );
+  return <SignInView />;
 }

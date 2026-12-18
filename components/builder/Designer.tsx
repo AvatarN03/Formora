@@ -1,36 +1,22 @@
 "use client";
 
+import { Fragment, useEffect, useState } from "react";
+
 import {
   useDragDropMonitor,
   useDragOperation,
-  useDraggable,
   useDroppable,
 } from "@dnd-kit/react";
-import {
-  Fragment,
-  type Dispatch,
-  type ReactNode,
-  type SetStateAction,
-  useEffect,
-  useState,
-} from "react";
-import {
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  GripVertical,
-  Layers,
-  PanelRight,
-  RotateCcw,
-  Trash2,
-} from "lucide-react";
+import { Layers, PanelRight, RotateCcw } from "lucide-react";
 
-import { createUniqueId } from "@/lib/form-validation";
+import { ClearCanvasDialog } from "./ClearCanvasDialog";
+import DesignerDropZone from "./DesignerDropZone";
+import { DesignerFieldDropTarget } from "./DesignerFieldDropTarget";
+import DesignerSidebar from "./DesignerSidebar";
+
 import {
   ElementCategories,
   FormElements,
-  type ElementsType,
-  type FormElementInstance,
 } from "@/components/builder/FormElements";
 import {
   Tooltip,
@@ -39,10 +25,22 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-import DesignerDropZone from "./DesignerDropZone";
-import DesignerSidebar from "./DesignerSidebar";
-import { ClearCanvasDialog } from "./ClearCanvasDialog";
+import {
+  duplicateDesignerElement,
+  insertDesignerElement,
+  isValidInsertionIndex,
+  moveDesignerElement,
+  parseInsertionIndex,
+  reorderDesignerElement,
+} from "@/lib/designer-dnd";
+import { createUniqueId } from "@/lib/form-validation";
 import { cn } from "@/lib/utils";
+
+import type { Dispatch, SetStateAction } from "react";
+import type {
+  ElementsType,
+  FormElementInstance,
+} from "@/components/builder/FormElements";
 
 interface DesignerProps {
   formName: string;
@@ -85,65 +83,23 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
       const data = event.operation.source?.data;
       if (typeof targetId !== "string" || !data) return;
 
-      const insertionIndex = targetId.startsWith("designer-drop-")
-        ? Number(targetId.replace("designer-drop-", ""))
-        : targetId.startsWith("designer-field-")
-          ? Number(targetId.replace("designer-field-", ""))
-          : targetId === "designer-canvas"
-            ? undefined
-            : Number.NaN;
+      const insertionIndex = parseInsertionIndex(targetId);
+      if (!isValidInsertionIndex(insertionIndex)) return;
 
       if (data.isExistingElement && data.elementId) {
-        if (
-          insertionIndex !== undefined &&
-          (!Number.isInteger(insertionIndex) || insertionIndex < 0)
-        ) return;
-
-        onElementsChange((currentElements) => {
-          const sourceIndex = currentElements.findIndex(
-            ({ id }) => id === data.elementId,
-          );
-          if (
-            sourceIndex < 0 ||
-            (insertionIndex !== undefined && insertionIndex === sourceIndex)
-          ) return currentElements;
-
-          const nextElements = [...currentElements];
-          const [movedElement] = nextElements.splice(sourceIndex, 1);
-          if (!movedElement) return currentElements;
-
-          const targetIndex = Math.min(
-            insertionIndex ?? currentElements.length,
-            nextElements.length,
-          );
-          const adjustedIndex =
-            insertionIndex !== undefined && sourceIndex < insertionIndex
-              ? targetIndex - 1
-              : targetIndex;
-          nextElements.splice(adjustedIndex, 0, movedElement);
-          return nextElements;
-        });
+        const elementId = data.elementId;
+        onElementsChange((currentElements) =>
+          reorderDesignerElement(currentElements, elementId, insertionIndex),
+        );
         return;
       }
 
       if (!data.isDesignerElement || !data.type) return;
 
-      const elementType = data.type;
-      if (
-        insertionIndex !== undefined &&
-        (!Number.isInteger(insertionIndex) || insertionIndex < 0)
-      ) return;
-
-      const newElement = FormElements[elementType].constuct(createUniqueId());
-      onElementsChange((currentElements) => {
-        const nextElements = [...currentElements];
-        nextElements.splice(
-          Math.min(insertionIndex ?? nextElements.length, nextElements.length),
-          0,
-          newElement,
-        );
-        return nextElements;
-      });
+      const newElement = FormElements[data.type].constuct(createUniqueId());
+      onElementsChange((currentElements) =>
+        insertDesignerElement(currentElements, newElement, insertionIndex),
+      );
       setSelectedElementId(newElement.id);
       setDockOpen(true);
     },
@@ -161,17 +117,31 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
 
   /** Reorder element up/down (touch and keyboard friendly) */
   const moveElement = (index: number, direction: "up" | "down") => {
-    const targetIndex = direction === "up" ? index - 1 : index + 1;
+    onElementsChange((currentElements) =>
+      moveDesignerElement(currentElements, index, direction),
+    );
+  };
+
+  const duplicateElement = (index: number) => {
+    const newId = createUniqueId();
     onElementsChange((currentElements) => {
-      if (targetIndex < 0 || targetIndex >= currentElements.length) {
-        return currentElements;
-      }
-      const next = [...currentElements];
-      const [moved] = next.splice(index, 1);
-      if (!moved) return currentElements;
-      next.splice(targetIndex, 0, moved);
-      return next;
+      const { nextElements } = duplicateDesignerElement(
+        currentElements,
+        index,
+        newId,
+      );
+      return nextElements;
     });
+    setSelectedElementId(newId);
+  };
+
+  const deleteElement = (elementId: string) => {
+    onElementsChange((currentElements) =>
+      currentElements.filter(({ id }) => id !== elementId),
+    );
+    setSelectedElementId((currentId) =>
+      currentId === elementId ? undefined : currentId,
+    );
   };
 
   const activeType =
@@ -241,7 +211,11 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
                         setDockOpen(true);
                       }
                     }}
-                    aria-label={dockOpen && !selectedElement ? "Close element palette" : "Open element palette"}
+                    aria-label={
+                      dockOpen && !selectedElement
+                        ? "Close element palette"
+                        : "Open element palette"
+                    }
                     aria-expanded={dockOpen && !selectedElement}
                     className={cn(
                       "inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-primary bg-primary px-2.5 py-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-primary-foreground shadow-xs transition-all hover:bg-primary/90 active:scale-[0.98] sm:gap-2 sm:px-3 sm:text-[11px]",
@@ -254,7 +228,9 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
                 <span>Elements</span>
               </TooltipTrigger>
               <TooltipContent side="bottom">
-                {dockOpen && !selectedElement ? "Hide element palette" : "Open element palette"}
+                {dockOpen && !selectedElement
+                  ? "Hide element palette"
+                  : "Open element palette"}
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
@@ -269,348 +245,147 @@ const Designer = ({ formName, elements, onElementsChange }: DesignerProps) => {
           className={cn(
             "fixed inset-0 z-40 bg-background/70 backdrop-blur-[2px] transition-opacity duration-300 lg:hidden",
             dockOpen
-              ? "opacity-100 pointer-events-auto"
-              : "opacity-0 pointer-events-none",
+              ? "pointer-events-auto opacity-100"
+              : "pointer-events-none opacity-0",
           )}
         />
 
-      <div className="flex flex-col lg:flex-row lg:min-h-[680px]">
-      {/* Main Canvas Area */}
-      <div
-        ref={canvasRef}
-        onClick={() => setSelectedElementId(undefined)}
-        className={cn(
-          "relative flex min-w-0 flex-1 flex-col bg-card p-2.5 transition-all duration-300 ease-out sm:p-4 lg:px-5 lg:py-4",
-          isDragging && "bg-primary/[0.02] ring-2 ring-inset ring-primary/25",
-        )}
-      >
-        {/* Subtle warm accent along the top edge of the canvas */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden"
-        >
-          <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-primary/5 to-transparent" />
-        </div>
-
-          {/* Canvas Drop Area */}
-          <div className={cn("flex w-full flex-1 flex-col", isDragging ? "gap-2" : "gap-0")}>
-            <DesignerDropZone
-              id="designer-drop-0"
-              formElement={activeElement}
-              isDragging={isDragging}
-              isTop
-              disabled={draggedElementIndex === 0}
-              actionLabel={dropActionLabel}
+        <div className="flex flex-col lg:min-h-170 lg:flex-row">
+          {/* Main Canvas Area */}
+          <div
+            ref={canvasRef}
+            onClick={() => setSelectedElementId(undefined)}
+            className={cn(
+              "relative flex min-w-0 flex-1 flex-col bg-card p-2.5 transition-all duration-300 ease-out sm:p-4 lg:px-5 lg:py-4",
+              isDragging && "bg-primary/2 ring-2 ring-inset ring-primary/25",
+            )}
+          >
+            {/* Subtle warm accent along the top edge of the canvas */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-8 top-0 h-px bg-linear-to-r from-transparent via-primary/60 to-transparent"
             />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-hidden"
+            >
+              <div className="absolute inset-x-0 top-0 h-32 bg-linear-to-b from-primary/5 to-transparent" />
+            </div>
 
-            {elements.length > 0 ? (
-              elements.map((element, index) => {
-                const DesignerComponent =
-                  FormElements[element.type].designerComponent;
-                const isNoOpTarget =
-                  draggedElementIndex !== -1 &&
-                  (index === draggedElementIndex || index === draggedElementIndex + 1);
-                return (
-                  <Fragment key={element.id}>
-                    <DesignerFieldDropTarget
-                      id={`designer-field-${index}`}
-                      elementId={element.id}
-                      elementType={element.type}
-                      isSelected={selectedElementId === element.id}
-                      disableDropTarget={isNoOpTarget}
-                      canMoveUp={index > 0}
-                      canMoveDown={index < elements.length - 1}
-                      onMoveUp={() => moveElement(index, "up")}
-                      onMoveDown={() => moveElement(index, "down")}
-                      onClick={() => {
-                        setSelectedElementId(element.id);
+            {/* Canvas Drop Area */}
+            <div
+              className={cn(
+                "flex w-full flex-1 flex-col",
+                isDragging ? "gap-2" : "gap-0",
+              )}
+            >
+              <DesignerDropZone
+                id="designer-drop-0"
+                formElement={activeElement}
+                isDragging={isDragging}
+                isTop
+                disabled={draggedElementIndex === 0}
+                actionLabel={dropActionLabel}
+              />
+
+              {elements.length > 0 ? (
+                elements.map((element, index) => {
+                  const DesignerComponent =
+                    FormElements[element.type].designerComponent;
+                  const isNoOpTarget =
+                    draggedElementIndex !== -1 &&
+                    (index === draggedElementIndex ||
+                      index === draggedElementIndex + 1);
+                  return (
+                    <Fragment key={element.id}>
+                      <DesignerFieldDropTarget
+                        id={`designer-field-${index}`}
+                        elementId={element.id}
+                        elementType={element.type}
+                        isSelected={selectedElementId === element.id}
+                        disableDropTarget={isNoOpTarget}
+                        canMoveUp={index > 0}
+                        canMoveDown={index < elements.length - 1}
+                        onMoveUp={() => moveElement(index, "up")}
+                        onMoveDown={() => moveElement(index, "down")}
+                        onClick={() => {
+                          setSelectedElementId(element.id);
+                          setDockOpen(true);
+                        }}
+                        onDuplicate={() => duplicateElement(index)}
+                        onDelete={() => deleteElement(element.id)}
+                      >
+                        <DesignerComponent element={element} />
+                      </DesignerFieldDropTarget>
+                      <DesignerDropZone
+                        id={`designer-drop-${index + 1}`}
+                        formElement={activeElement}
+                        isDragging={isDragging}
+                        isBottom={index === elements.length - 1}
+                        disabled={
+                          draggedElementIndex !== -1 &&
+                          (index + 1 === draggedElementIndex ||
+                            index + 1 === draggedElementIndex + 1)
+                        }
+                        actionLabel={dropActionLabel}
+                      />
+                    </Fragment>
+                  );
+                })
+              ) : !activeElement ? (
+                <div className="flex min-h-64 flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/20 p-8 text-center">
+                  <div className="flex size-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Layers className="size-6" />
+                  </div>
+                  <h3 className="mt-3 text-sm font-semibold text-foreground">
+                    Canvas is empty
+                  </h3>
+                  <p className="mt-1 max-w-xs text-xs text-muted-foreground">
+                    Open the elements panel to add and arrange fields on your form.
+                  </p>
+                  {!dockOpen ? (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedElementId(undefined);
                         setDockOpen(true);
                       }}
-                      onDuplicate={() => {
-                        const duplicateElement: FormElementInstance = {
-                          ...element,
-                          id: createUniqueId(),
-                          extraAttributes: element.extraAttributes
-                            ? structuredClone(element.extraAttributes)
-                            : undefined,
-                        };
-                        onElementsChange((currentElements) => {
-                          const next = [...currentElements];
-                          next.splice(index + 1, 0, duplicateElement);
-                          return next;
-                        });
-                        setSelectedElementId(duplicateElement.id);
-                      }}
-                      onDelete={() => {
-                        onElementsChange((currentElements) =>
-                          currentElements.filter(({ id }) => id !== element.id),
-                        );
-                        setSelectedElementId((currentId) =>
-                          currentId === element.id ? undefined : currentId,
-                        );
-                      }}
+                      className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-2xs transition-colors hover:bg-primary/90"
                     >
-                      <DesignerComponent element={element} />
-                    </DesignerFieldDropTarget>
-                    <DesignerDropZone
-                      id={`designer-drop-${index + 1}`}
-                      formElement={activeElement}
-                      isDragging={isDragging}
-                      isBottom={index === elements.length - 1}
-                      disabled={
-                        draggedElementIndex !== -1 &&
-                        (index + 1 === draggedElementIndex ||
-                          index + 1 === draggedElementIndex + 1)
-                      }
-                      actionLabel={dropActionLabel}
-                    />
-                  </Fragment>
-                );
-              })
-            ) : !activeElement ? (
-              <div className="flex min-h-64 flex-1 flex-col items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/20 p-8 text-center">
-                <div className="flex size-12 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Layers className="size-6" />
+                      <PanelRight className="size-3.5" />
+                      <span>Browse elements</span>
+                    </button>
+                  ) : null}
                 </div>
-                <h3 className="mt-3 text-sm font-semibold text-foreground">
-                  Canvas is empty
-                </h3>
-                <p className="mt-1 max-w-xs text-xs text-muted-foreground">
-                  Open the elements panel to add and arrange fields on your form.
-                </p>
-                {!dockOpen ? (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedElementId(undefined);
-                      setDockOpen(true);
-                    }}
-                    className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-primary-foreground shadow-2xs transition-colors hover:bg-primary/90"
-                  >
-                    <PanelRight className="size-3.5" />
-                    <span>Browse elements</span>
-                  </button>
-                ) : null}
-              </div>
-            ) : null}
+              ) : null}
+            </div>
           </div>
-      </div>
 
-      {/* Right Dock Panel (Desktop & Mobile): Element Palette & Field Properties */}
-      <DesignerSidebar
-        categories={ElementCategories}
-        selectedElement={selectedElement}
-        selectedInstance={selectedInstance}
-        open={dockOpen}
-        onClose={() => {
-          setDockOpen(false);
-          setSelectedElementId(undefined);
-        }}
-        onAddElement={appendElement}
-        onUpdateElement={(updatedElement) => {
-          onElementsChange((currentElements) =>
-            currentElements.map((element) =>
-              element.id === updatedElement.id ? updatedElement : element,
-            ),
-          );
-        }}
-        onBack={() => setSelectedElementId(undefined)}
-      />
+          {/* Right Dock Panel (Desktop & Mobile): Element Palette & Field Properties */}
+          <DesignerSidebar
+            categories={ElementCategories}
+            selectedElement={selectedElement}
+            selectedInstance={selectedInstance}
+            open={dockOpen}
+            onClose={() => {
+              setDockOpen(false);
+              setSelectedElementId(undefined);
+            }}
+            onAddElement={appendElement}
+            onUpdateElement={(updatedElement) => {
+              onElementsChange((currentElements) =>
+                currentElements.map((element) =>
+                  element.id === updatedElement.id ? updatedElement : element,
+                ),
+              );
+            }}
+            onBack={() => setSelectedElementId(undefined)}
+          />
+        </div>
       </div>
-    </div>
     </div>
   );
 };
-
-/* ------------------------------------------------------------------ */
-/* DesignerFieldDropTarget                                              */
-/* ------------------------------------------------------------------ */
-
-interface DesignerFieldDropTargetProps {
-  id: string;
-  elementId: string;
-  elementType: ElementsType;
-  isSelected: boolean;
-  disableDropTarget?: boolean;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
-  onMoveUp: () => void;
-  onMoveDown: () => void;
-  onClick: () => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
-  children: ReactNode;
-}
-
-function DesignerFieldDropTarget({
-  id,
-  elementId,
-  elementType,
-  isSelected,
-  disableDropTarget = false,
-  canMoveUp,
-  canMoveDown,
-  onMoveUp,
-  onMoveDown,
-  onClick,
-  onDuplicate,
-  onDelete,
-  children,
-}: DesignerFieldDropTargetProps) {
-  /**
-   * We attach `useDraggable` to the grip handle only (via its own ref),
-   * so the rest of the card is click-to-select, not drag-to-reorder.
-   */
-  const { isDragging, ref: gripRef } = useDraggable({
-    id: `designer-existing-${elementId}`,
-    data: {
-      isExistingElement: true,
-      elementId,
-      type: elementType,
-    },
-  });
-  const { isDropTarget, ref: dropRef } = useDroppable({
-    id,
-    disabled: disableDropTarget,
-  });
-  const showDropTarget = !disableDropTarget && isDropTarget;
-
-  return (
-    <div
-      className={cn(
-        "group relative w-full rounded-lg transition-all select-none",
-        showDropTarget
-          ? "ring-2 ring-primary ring-offset-2 ring-offset-card"
-          : isSelected
-            ? "ring-2 ring-primary ring-offset-2 ring-offset-card shadow-sm"
-            : "hover:ring-1 hover:ring-primary/50",
-        isDragging && "opacity-40",
-      )}
-    >
-      {/* Drop-before indicator */}
-      {showDropTarget ? (
-        <div className="pointer-events-none absolute -top-3 left-0 z-20 flex w-full items-center gap-2 text-[10px] font-semibold uppercase tracking-wider text-primary">
-          <span className="h-0.5 flex-1 bg-primary/70" />
-          <span className="rounded-full bg-primary px-2.5 py-0.5 text-primary-foreground shadow-xs">
-            Drop before
-          </span>
-          <span className="h-0.5 flex-1 bg-primary/70" />
-        </div>
-      ) : null}
-
-      {/* Action buttons — compact top-right strip on mobile, floating on sm+ */}
-      <div className="mb-1 flex items-center justify-end sm:mb-0">
-        <div
-          className={cn(
-            "flex items-center gap-0.5 rounded-lg border border-border/70 bg-card/95 p-0.5 shadow-2xs backdrop-blur-sm transition-opacity",
-            "sm:absolute sm:right-2 sm:top-2 sm:z-20",
-            isSelected
-              ? "sm:opacity-100"
-              : "sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100",
-          )}
-        >
-          <button
-            type="button"
-            title="Move up"
-            aria-label="Move field up"
-            disabled={!canMoveUp}
-            className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
-            onClick={(e) => {
-              e.stopPropagation();
-              onMoveUp();
-            }}
-          >
-            <ChevronUp className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Move down"
-            aria-label="Move field down"
-            disabled={!canMoveDown}
-            className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
-            onClick={(e) => {
-              e.stopPropagation();
-              onMoveDown();
-            }}
-          >
-            <ChevronDown className="size-3.5" />
-          </button>
-          <span className="mx-0.5 h-3.5 w-px bg-border/70" />
-          <button
-            type="button"
-            title="Duplicate"
-            aria-label="Duplicate field"
-            className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDuplicate();
-            }}
-          >
-            <Copy className="size-3.5" />
-          </button>
-          <button
-            type="button"
-            title="Delete"
-            aria-label="Delete field"
-            className="cursor-pointer rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete();
-            }}
-          >
-            <Trash2 className="size-3.5" />
-          </button>
-        </div>
-      </div>
-
-      {/* Drop-target & click-to-select card surface (preview inputs kept non-interactive) */}
-      <div
-        ref={dropRef}
-        role="button"
-        tabIndex={0}
-        aria-roledescription="form field"
-        aria-label={`${elementType} field — click to edit properties`}
-        aria-describedby="designer-drag-instructions"
-        className="cursor-pointer rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
-        onClick={(e) => {
-          e.stopPropagation();
-          onClick();
-        }}
-        onKeyDown={(event) => {
-          if (event.target !== event.currentTarget) return;
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            onClick();
-          }
-        }}
-      >
-        <div className="pointer-events-none">{children}</div>
-      </div>
-
-      {/* Drag grip handle — only this initiates dragging */}
-      <button
-        ref={gripRef}
-        type="button"
-        onClick={(e) => e.stopPropagation()}
-        title="Drag to reorder"
-        aria-label="Drag handle — drag to reorder this field"
-        className={cn(
-          "absolute left-2 top-1/2 z-20 hidden -translate-y-1/2 cursor-grab touch-none rounded-md p-1 text-muted-foreground/50 transition-all sm:flex",
-          isSelected
-            ? "opacity-100"
-            : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100",
-          "hover:bg-primary/10 hover:text-primary active:cursor-grabbing",
-        )}
-      >
-        <GripVertical className="size-4" />
-      </button>
-    </div>
-  );
-}
 
 export default Designer;

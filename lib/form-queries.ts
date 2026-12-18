@@ -1,7 +1,9 @@
 import "server-only";
 
-import { auth } from "@clerk/nextjs/server";
+import { cache } from "react";
 import { headers } from "next/headers";
+
+import { auth } from "@clerk/nextjs/server";
 
 import prisma from "@/lib/prisma";
 import { computeFormRates } from "@/lib/form-metrics";
@@ -181,3 +183,43 @@ export async function getPublishedFormByShareURL(shareURL: string) {
 
   return form;
 }
+
+/** Read-only form title lookup for authenticated dashboard metadata (no content or submission payload). */
+export const getFormMetadataById = cache(async (id: string) => {
+  const { userId } = await auth();
+  if (!userId) {
+    return null;
+  }
+
+  let formId: number;
+  try {
+    formId = parseFormId(id);
+  } catch {
+    return null;
+  }
+
+  return prisma.form.findUnique({
+    where: { id: formId, userId },
+    select: {
+      name: true,
+      description: true,
+    },
+  });
+});
+
+/** Read-only published form metadata lookup so `generateMetadata` never increments visit counts. */
+export const getPublishedFormMetadata = cache(async (shareURL: string) => {
+  try {
+    validateShareURL(shareURL);
+  } catch {
+    return null;
+  }
+
+  return prisma.form.findFirst({
+    where: { shareURL, published: true },
+    select: {
+      name: true,
+      description: true,
+    },
+  });
+});

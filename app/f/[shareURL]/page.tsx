@@ -1,8 +1,43 @@
 import { notFound } from "next/navigation";
 
-import { getPublishedFormByShareURL } from "@/lib/form-queries";
-import { parseFormElements } from "@/lib/form-validation";
 import FormSubmitComponent from "@/components/forms/public/FormSubmitComponent";
+
+import {
+  getPublishedFormByShareURL,
+  getPublishedFormMetadata,
+} from "@/lib/form-queries";
+import { parseFormElements } from "@/lib/form-validation";
+import { BRAND_NAME, formatFormPageTitle } from "@/lib/metadata";
+
+import type { Metadata } from "next";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ shareURL: string }>;
+}): Promise<Metadata> {
+  const { shareURL } = await params;
+  const form = await getPublishedFormMetadata(shareURL);
+
+  if (!form) {
+    return {
+      title: "Form Not Found",
+    };
+  }
+
+  const title = formatFormPageTitle(form.name);
+  const description = form.description?.trim() || undefined;
+
+  return {
+    title,
+    ...(description ? { description } : {}),
+    openGraph: {
+      title: `${title} | ${BRAND_NAME}`,
+      ...(description ? { description } : {}),
+      type: "website",
+    },
+  };
+}
 
 export default async function PublicFormPage({
   params,

@@ -4,9 +4,9 @@ export function HeroInteractiveCanvas() {
   return (
     <div className="hero-interactive-stage relative mx-auto flex w-full max-w-md flex-col items-center justify-center py-4 select-none">
       {/* 2-Element Drag & Drop Stage */}
-      <div className="relative h-[200px] w-full">
+      <div className="relative h-50 w-full">
         {/* Item A (Initially Top, 92px height) */}
-        <div className="hero-drag-item-a absolute inset-x-0 top-0 z-10 h-[92px] rounded-xl border border-border bg-card p-4 shadow-xs">
+        <div className="hero-drag-item-a absolute inset-x-0 top-0 z-10 h-23 rounded-xl border border-border bg-card p-4 shadow-xs">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <GripVertical className="size-4 text-muted-foreground/50" />
@@ -24,14 +24,14 @@ export function HeroInteractiveCanvas() {
         </div>
 
         {/* Drop Insertion Line centered in the 16px gap (92px..108px) */}
-        <div className="hero-drag-drop-line pointer-events-none absolute inset-x-4 top-[99px] z-20 flex items-center gap-2">
+        <div className="hero-drag-drop-line pointer-events-none absolute inset-x-4 top-24.75 z-20 flex items-center gap-2">
           <span className="size-1.5 rounded-full bg-primary" />
           <div className="h-0.5 flex-1 rounded-full bg-primary/85" />
           <span className="size-1.5 rounded-full bg-primary" />
         </div>
 
         {/* Item B (Initially Bottom at 108px, Smoothly Dragged to Top) */}
-        <div className="hero-drag-item-b absolute inset-x-0 top-[108px] z-10 h-[92px] rounded-xl border border-border bg-card p-4">
+        <div className="hero-drag-item-b absolute inset-x-0 top-27 z-10 h-23 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
               <div className="relative flex items-center justify-center">
@@ -39,7 +39,7 @@ export function HeroInteractiveCanvas() {
 
                 {/* Cursor anchored directly to this grip handle */}
                 <div className="hero-drag-cursor pointer-events-none absolute -left-1.5 -top-1.5 z-30">
-                  <MousePointer2 className="size-5 rotate-[-15deg] fill-primary text-primary drop-shadow-[0_2px_4px_rgba(0,0,0,0.2)]" />
+                  <MousePointer2 className="size-5 -rotate-15 fill-primary text-primary drop-shadow-[0_2px_4px_rgba(0,0,0,0.2)]" />
                 </div>
               </div>
 

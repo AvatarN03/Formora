@@ -9,10 +9,10 @@ export function FormoraLoading({ label = "Loading your workspace..." }: { label?
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 size-[22rem] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/[0.08] blur-3xl"
+        className="pointer-events-none absolute left-1/2 top-1/2 size-88 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/8 blur-3xl"
       />
       <div className="relative flex flex-col items-center text-center">
-        <div className="animate-pulse rounded-[2rem] p-4">
+        <div className="animate-pulse rounded-4xl p-4">
           <ThemeLogo className="size-24 sm:size-28" />
         </div>
         <div className="mt-5 flex items-center gap-3">

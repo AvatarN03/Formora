@@ -3,10 +3,18 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
-const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
-const VISIBILITY_REFRESH_COOLDOWN_MS = 60 * 1000;
+const DEFAULT_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
+const DEFAULT_VISIBILITY_COOLDOWN_MS = 60 * 1000;
 
-export default function ResponsePageRefresh() {
+interface AutoRefreshProps {
+  intervalMs?: number;
+  cooldownMs?: number;
+}
+
+export function AutoRefresh({
+  intervalMs = DEFAULT_REFRESH_INTERVAL_MS,
+  cooldownMs = DEFAULT_VISIBILITY_COOLDOWN_MS,
+}: AutoRefreshProps) {
   const router = useRouter();
 
   useEffect(() => {
@@ -15,14 +23,14 @@ export default function ResponsePageRefresh() {
     const triggerRefresh = (force = false) => {
       if (document.visibilityState !== "visible") return;
       const now = Date.now();
-      if (!force && now - lastRefreshAt < VISIBILITY_REFRESH_COOLDOWN_MS) {
+      if (!force && now - lastRefreshAt < cooldownMs) {
         return;
       }
       lastRefreshAt = now;
       router.refresh();
     };
 
-    const interval = window.setInterval(() => triggerRefresh(true), REFRESH_INTERVAL_MS);
+    const interval = window.setInterval(() => triggerRefresh(true), intervalMs);
     const handleVisibilityChange = () => triggerRefresh(false);
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
@@ -30,7 +38,7 @@ export default function ResponsePageRefresh() {
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [router]);
+  }, [router, intervalMs, cooldownMs]);
 
   return null;
 }

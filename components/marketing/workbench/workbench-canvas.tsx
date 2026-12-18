@@ -106,7 +106,7 @@ export function WorkbenchCanvas({
   };
 
   return (
-    <div className="relative overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:min-h-[520px]">
+    <div className="relative overflow-hidden grid grid-cols-1 lg:grid-cols-12 lg:min-h-130">
       {/* Desktop Left Column: Component Drawer */}
       <aside className="hidden lg:block min-w-0 lg:col-span-4 lg:border-r border-border/60 bg-muted/15 p-5">
         <PaletteSidebarContent
@@ -213,7 +213,7 @@ export function WorkbenchCanvas({
                       </span>
                       <div className="min-w-0">
                         <div className="text-xs font-medium text-foreground flex flex-wrap items-center gap-1.5">
-                          <span className="break-words">{field.label}</span>
+                          <span className="wrap-break-word">{field.label}</span>
                           {field.required && (
                             <span className="text-[10px] text-primary">*</span>
                           )}

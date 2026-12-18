@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
+
 import { formatDistanceToNow } from "date-fns";
 import {
   Check,
-  ClipboardList,
   Copy,
   CopyPlus,
   ExternalLink,
@@ -15,9 +15,7 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 
-import { buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,6 +28,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+
+import { cn } from "@/lib/utils";
 
 export interface FormItem {
   id: number;
@@ -139,7 +139,7 @@ export function FormIdentity({ form }: { form: FormItem }) {
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-baseline gap-2">
           <Link
-            href={`/builder/${form.id}`}
+            href={`/forms/${form.id}`}
             className="min-w-0 truncate text-sm font-semibold text-foreground underline-offset-4 transition-colors group-hover:text-primary hover:underline"
           >
             {form.name}
@@ -165,7 +165,7 @@ export function FormIdentity({ form }: { form: FormItem }) {
   );
 }
 
-/** Shared row actions: orange Responses icon button + overflow menu. */
+/** Shared row actions overflow menu. */
 export function FormRowActions({
   form,
   isBusy,
@@ -184,27 +184,7 @@ export function FormRowActions({
   onRequestDelete: (form: FormItem) => void;
 }) {
   return (
-    <div className="flex items-center justify-end gap-1.5">
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Link
-              href={`/forms/${form.id}`}
-              aria-label={`View responses for ${form.name}`}
-              className={buttonVariants({
-                variant: "outline",
-                size: "icon-sm",
-                className:
-                  "rounded-lg border-primary/40 bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary",
-              })}
-            />
-          }
-        >
-          <ClipboardList className="size-4" />
-        </TooltipTrigger>
-        <TooltipContent>Responses</TooltipContent>
-      </Tooltip>
-
+    <div className="flex items-center justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger
           disabled={isBusy}
@@ -214,6 +194,10 @@ export function FormRowActions({
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-48">
+          <DropdownMenuItem render={<Link href={`/builder/${form.id}`} />}>
+            <Pencil className="size-4" />
+            Edit form
+          </DropdownMenuItem>
           {form.published ? (
             <>
               <DropdownMenuItem onClick={() => onCopyLink(form)}>
@@ -238,10 +222,6 @@ export function FormRowActions({
               </DropdownMenuItem>
             </>
           ) : null}
-          <DropdownMenuItem render={<Link href={`/builder/${form.id}`} />}>
-            <Pencil className="size-4" />
-            Edit form
-          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => onDuplicate(form)}>
             <CopyPlus className="size-4" />
             Duplicate

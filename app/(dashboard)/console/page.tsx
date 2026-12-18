@@ -6,6 +6,12 @@ import { FormCollection, FormCollectionSkeleton } from "@/components/forms/form-
 import { StatsCards, StatsCardsSkeleton } from "@/components/forms/stats-cards";
 import CreateForm from "@/components/forms/createForm";
 
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Console",
+};
+
 export default async function ConsolePage() {
   const { userId, redirectToSignIn } = await auth();
 

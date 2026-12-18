@@ -2,6 +2,8 @@
 
 import { ChevronDown, Download, FileSpreadsheet, FileText } from "lucide-react";
 
+import { useExportResponses } from "@/hooks/use-export-responses";
+
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -9,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Spinner } from "@/components/ui/spinner";
 
 export default function ExportResponsesMenu({
   formId,
@@ -17,6 +20,8 @@ export default function ExportResponsesMenu({
   formId: number;
   disabled?: boolean;
 }) {
+  const { isExporting, exportResponses } = useExportResponses(formId, disabled);
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -24,25 +29,31 @@ export default function ExportResponsesMenu({
           <Button
             type="button"
             size="sm"
-            disabled={disabled}
+            disabled={disabled || isExporting}
             title={disabled ? "No responses to export yet" : "Export responses"}
             className="h-8 gap-1.5 rounded-lg px-3 text-xs font-medium"
           />
         }
       >
-        <Download className="size-3.5" />
-        <span>Export</span>
+        {isExporting ? (
+          <Spinner className="size-3.5" />
+        ) : (
+          <Download className="size-3.5" />
+        )}
+        <span>{isExporting ? "Exporting..." : "Export"}</span>
         <ChevronDown className="size-3 opacity-75" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-44">
         <DropdownMenuItem
-          render={<a href={`/api/forms/${formId}/responses`} />}
+          disabled={isExporting}
+          onClick={() => void exportResponses("csv")}
         >
           <FileText className="size-4" />
           <span>Download CSV (.csv)</span>
         </DropdownMenuItem>
         <DropdownMenuItem
-          render={<a href={`/api/forms/${formId}/responses?format=excel`} />}
+          disabled={isExporting}
+          onClick={() => void exportResponses("excel")}
         >
           <FileSpreadsheet className="size-4" />
           <span>Download Excel (.xls)</span>

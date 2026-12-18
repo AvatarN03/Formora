@@ -1,13 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+
 import { ArrowLeft } from "lucide-react";
 
 import { ThemeLogo } from "@/components/custom/theme-logo";
 import { ThemeToggle } from "@/components/custom/theme-toggle";
 import { HeroInteractiveCanvas } from "@/components/marketing/hero-interactive-canvas";
+
+import type { ReactNode } from "react";
 
 export function AuthLayoutShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -76,7 +78,7 @@ export function AuthLayoutShell({ children }: { children: ReactNode }) {
         </div>
 
         {/* Right Column: Clerk Form Card Shell */}
-        <div className="w-full max-w-[420px] min-w-0 rounded-2xl border border-border/60 bg-card p-6 shadow-xs sm:p-8">
+        <div className="w-full max-w-105 min-w-0 rounded-2xl border border-border/60 bg-card p-6 shadow-xs sm:p-8">
           {children}
         </div>
       </div>

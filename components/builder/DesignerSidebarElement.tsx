@@ -1,6 +1,5 @@
 "use client";
 
-import { cn } from "@/lib/utils";
 import { GripVertical, Plus } from "lucide-react";
 import { useDraggable } from "@dnd-kit/react";
 
@@ -13,6 +12,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+
+import { cn } from "@/lib/utils";
 
 interface DesignerSidebarElementProps {
   formElement: FormElement;
@@ -54,7 +55,7 @@ export default function DesignerSidebarElement({
               onClick={onAdd}
               className={cn(
                 "flex h-full w-full min-w-0 cursor-pointer flex-col gap-2 rounded-lg border border-border/60 bg-background/70 p-2.5 text-left transition-all",
-                "hover:border-primary/50 hover:bg-primary/[0.04] hover:shadow-xs",
+                "hover:border-primary/50 hover:bg-primary/4 hover:shadow-xs",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
                 "active:scale-[0.98]",
               )}
@@ -70,7 +71,7 @@ export default function DesignerSidebarElement({
           </div>
 
           {/* Label */}
-          <div className="min-w-0 whitespace-normal break-words text-[11px] font-semibold leading-tight text-foreground transition-colors group-hover:text-primary">
+          <div className="min-w-0 whitespace-normal wrap-break-word text-[11px] font-semibold leading-tight text-foreground transition-colors group-hover:text-primary">
             {label}
           </div>
         </TooltipTrigger>

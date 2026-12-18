@@ -1,12 +1,30 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
-import { auth } from "@clerk/nextjs/server";
 
-import { getFormById } from "@/lib/form-queries";
-import { parseFormElements } from "@/lib/form-validation";
-import { buttonVariants } from "@/components/ui/button";
+import { auth } from "@clerk/nextjs/server";
+import { ArrowLeft } from "lucide-react";
+
 import FormPreview from "@/components/builder/FormPreview";
+import { buttonVariants } from "@/components/ui/button";
+
+import { getFormById, getFormMetadataById } from "@/lib/form-queries";
+import { parseFormElements } from "@/lib/form-validation";
+import { formatFormPageTitle } from "@/lib/metadata";
+
+import type { Metadata } from "next";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const form = await getFormMetadataById(id);
+
+  return {
+    title: formatFormPageTitle(form?.name ?? "", "Preview"),
+  };
+}
 
 export default async function FormPreviewPage({
   params,

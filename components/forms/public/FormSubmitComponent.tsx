@@ -2,18 +2,23 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+
 import { Check, Loader2 } from "lucide-react";
-import { getSubmissionStatus, submitForm } from "@/actions/form";
-import type { FormElementInstance } from "@/components/builder/FormElements";
-import { ThemeToggle } from "@/components/custom/theme-toggle";
+
 import { ThemeLogo } from "@/components/custom/theme-logo";
+import { ThemeToggle } from "@/components/custom/theme-toggle";
 import { FormFieldsRenderer } from "@/components/forms/shared/FormRenderer";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+
+import { getSubmissionStatus, submitForm } from "@/actions/form";
+
 import {
   createUniqueId,
-  MAX_SUBMISSION_PAYLOAD_LENGTH,
   validateFormSubmissionValues,
 } from "@/lib/form-validation";
+
+import { MAX_SUBMISSION_PAYLOAD_LENGTH } from "@/lib/form-validation";
+import type { FormElementInstance } from "@/components/builder/FormElements";
 import type { FormResponsePolicy } from "@/lib/response-policies";
 
 interface FormSubmitComponentProps {
@@ -28,7 +33,7 @@ function FormoraFooter() {
   return (
     <footer className="mt-6 px-2 text-center opacity-60 transition-opacity hover:opacity-80">
       <div className="flex items-center gap-3">
-        <span className="h-px flex-1 bg-gradient-to-r from-transparent via-border to-border" />
+        <span className="h-px flex-1 bg-linear-to-r from-transparent via-border to-border" />
         <div className="flex shrink-0 flex-col items-center">
           <span className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
             Powered by
@@ -44,7 +49,7 @@ function FormoraFooter() {
             <span className="text-lg">Formora</span>
           </Link>
         </div>
-        <span className="h-px flex-1 bg-gradient-to-l from-transparent via-border to-border" />
+        <span className="h-px flex-1 bg-linear-to-l from-transparent via-border to-border" />
       </div>
       <p className="mt-2 text-[11px] text-muted-foreground">
         Forms that feel effortless.

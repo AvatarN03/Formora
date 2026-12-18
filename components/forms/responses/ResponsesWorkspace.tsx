@@ -1,16 +1,27 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
+
 import { BarChart3, Inbox, ListChecks, Table2 } from "lucide-react";
+
+import QuestionInsightsGrid from "@/components/forms/responses/QuestionInsightsGrid";
+import ResponseViewer from "@/components/forms/responses/ResponseViewer";
+import {
+  Tabs,
+  TabsContent,
+  TabsIndicator,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+
 import { cn } from "@/lib/utils";
 
-import type { ResponseInsight } from "@/lib/response-analytics";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import QuestionInsightsGrid from "@/components/forms/responses/QuestionInsightsGrid";
-import ResponseViewer, {
-  type ResponseViewerColumn,
-  type ResponseViewerRecord,
+import type { ReactNode } from "react";
+import type {
+  ResponseViewerColumn,
+  ResponseViewerRecord,
 } from "@/components/forms/responses/ResponseViewer";
+import type { ResponseInsight } from "@/lib/response-analytics";
 
 export type ResponsesTab = "overview" | "questions" | "responses";
 
@@ -58,12 +69,13 @@ export default function ResponsesWorkspace({
     >
       <div className="w-full border-b border-border/60 pb-4">
         <TabsList className="flex h-10 w-full items-center gap-1 rounded-xl border border-border/60 bg-muted/40 p-1 shadow-2xs sm:inline-flex sm:w-auto">
+          <TabsIndicator />
           <TabsTrigger
             value="overview"
             className={cn(
-              "h-8 flex-1 gap-1.5 rounded-lg border border-transparent px-2.5 text-xs font-medium text-muted-foreground transition-colors sm:flex-initial sm:px-3.5",
+              "relative z-10 h-8 flex-1 gap-1.5 rounded-lg border border-transparent px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-200 sm:flex-initial sm:px-3.5",
               "not-data-active:hover:bg-muted/70 not-data-active:hover:text-foreground",
-              "data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-primary dark:data-active:text-primary-foreground",
+              "data-active:bg-transparent data-active:text-primary-foreground data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent dark:data-active:text-primary-foreground",
             )}
           >
             <BarChart3 className="size-3.5 shrink-0" />
@@ -73,9 +85,9 @@ export default function ResponsesWorkspace({
           <TabsTrigger
             value="questions"
             className={cn(
-              "h-8 flex-1 gap-1.5 rounded-lg border border-transparent px-2.5 text-xs font-medium text-muted-foreground transition-colors sm:flex-initial sm:px-3.5",
+              "relative z-10 h-8 flex-1 gap-1.5 rounded-lg border border-transparent px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-200 sm:flex-initial sm:px-3.5",
               "not-data-active:hover:bg-muted/70 not-data-active:hover:text-foreground",
-              "data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-primary dark:data-active:text-primary-foreground",
+              "data-active:bg-transparent data-active:text-primary-foreground data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent dark:data-active:text-primary-foreground",
             )}
           >
             <ListChecks className="size-3.5 shrink-0" />
@@ -85,9 +97,9 @@ export default function ResponsesWorkspace({
           <TabsTrigger
             value="responses"
             className={cn(
-              "h-8 flex-1 gap-1.5 rounded-lg border border-transparent px-2.5 text-xs font-medium text-muted-foreground transition-colors sm:flex-initial sm:px-3.5",
+              "relative z-10 h-8 flex-1 gap-1.5 rounded-lg border border-transparent px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-200 sm:flex-initial sm:px-3.5",
               "not-data-active:hover:bg-muted/70 not-data-active:hover:text-foreground",
-              "data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-primary dark:data-active:text-primary-foreground",
+              "data-active:bg-transparent data-active:text-primary-foreground data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent dark:data-active:text-primary-foreground",
             )}
           >
             <Table2 className="size-3.5 shrink-0" />

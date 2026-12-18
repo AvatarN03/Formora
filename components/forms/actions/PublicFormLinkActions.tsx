@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+
 import { Check, Copy, ExternalLink } from "lucide-react";
 
 import { useCopyPublicLink } from "@/hooks/use-copy-public-link";

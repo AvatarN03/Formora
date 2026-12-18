@@ -181,6 +181,17 @@ export function formatResponseValue(value: unknown, emptyFallback = "—"): stri
   return String(value);
 }
 
+export function formatResponseTimestamp(iso: string, useUtc: boolean): string {
+  return new Date(iso).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    ...(useUtc ? { timeZone: "UTC" } : {}),
+  });
+}
+
 export function getResponseInsights(
   columns: ResponseColumn[],
   responses: Array<Record<string, unknown>>,

@@ -2,15 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { EyeOff, Globe, MoreVertical } from "lucide-react";
-import { DragDropProvider } from "@dnd-kit/react";
 
-import {
-  saveFormContent,
-  unpublishForm,
-  updateFormDescription,
-  updateFormName,
-} from "@/actions/form";
+import { DragDropProvider } from "@dnd-kit/react";
+import { EyeOff, Globe, MoreVertical } from "lucide-react";
 
 import Designer from "@/components/builder/Designer";
 import DragOverlayWrapper from "@/components/builder/DragOverlayWrapper";
@@ -20,14 +14,15 @@ import PublishFormBtn, {
   PublishConfirmDialog,
   PublishedFormDialog,
 } from "@/components/builder/PublishFormBtn";
-import SaveFormBtn from "@/components/builder/SaveFormBtn";
-import ResponsePolicyControl from "@/components/builder/ResponsePolicyControl";
 import RateLimitControl from "@/components/builder/RateLimitControl";
-import type { FormElementInstance } from "@/components/builder/FormElements";
+import ResponsePolicyControl from "@/components/builder/ResponsePolicyControl";
+import SaveFormBtn from "@/components/builder/SaveFormBtn";
 import {
   UnsavedChangesDialog,
   useUnsavedChangesGuard,
 } from "@/components/builder/UnsavedChangesGuard";
+import { ThemeLogo } from "@/components/custom/theme-logo";
+import { ThemeToggle } from "@/components/custom/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
@@ -43,14 +38,20 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { ThemeLogo } from "@/components/custom/theme-logo";
-import { ThemeToggle } from "@/components/custom/theme-toggle";
+
+import {
+  saveFormContent,
+  unpublishForm,
+  updateFormDescription,
+  updateFormName,
+} from "@/actions/form";
+
+import { parseFormElements } from "@/lib/form-validation";
 
 import { FORM_DESCRIPTION_MAX_LENGTH } from "@/schemas/form";
-import { parseFormElements } from "@/lib/form-validation";
-import type { FormResponsePolicy } from "@/lib/response-policies";
-
 import type { Form } from "@prisma/client";
+import type { FormElementInstance } from "@/components/builder/FormElements";
+import type { FormResponsePolicy } from "@/lib/response-policies";
 
 const FormPreview = dynamic(() => import("@/components/builder/FormPreview"), {
   loading: () => (
@@ -303,7 +304,7 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
         <main className="flex min-h-screen flex-col bg-background text-foreground">
           {/* Tier 1: Minimal Top Chrome */}
           <header className="sticky top-0 z-40 border-b border-border/70 bg-background/90 backdrop-blur-md">
-            <div className="mx-auto flex w-full max-w-[96rem] items-center justify-between gap-3 px-4 py-2.5 sm:gap-4 sm:px-6 lg:px-10">
+            <div className="mx-auto flex w-full max-w-384 items-center justify-between gap-3 px-4 py-2.5 sm:gap-4 sm:px-6 lg:px-10">
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger
@@ -431,8 +432,8 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
                 </div>
               </div>
 
-              {/* Right: Preview & Save ButtonGroup on top, Access & Rate Limit ButtonGroup below */}
-              <div className="flex w-full shrink-0 flex-col items-start gap-2.5 lg:w-auto lg:items-end">
+              {/* Right: Preview & Save ButtonGroup + Access & Rate Limit ButtonGroup */}
+              <div className="flex w-full shrink-0 flex-wrap items-center gap-2 lg:w-auto lg:flex-col lg:items-end lg:gap-2.5">
                 <ButtonGroup className="[--radius-4xl:var(--radius)]">
                   <PreviewDialogBtn
                     isPreviewing={isPreviewing}
@@ -445,7 +446,7 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
                   />
                 </ButtonGroup>
 
-                <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:gap-0">
+                <ButtonGroup className="[--radius-4xl:var(--radius)]">
                   <ResponsePolicyControl
                     formId={String(form.id)}
                     initialPolicy={responsePolicy}
@@ -456,7 +457,7 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
                     initialRateLimit={form.rateLimitPerHour}
                     lockedByIpPolicy={responsePolicy === "ONE_PER_IP"}
                   />
-                </div>
+                </ButtonGroup>
               </div>
             </div>
           </section>

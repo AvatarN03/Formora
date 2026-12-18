@@ -2,13 +2,39 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, Search } from "lucide-react";
-import { cn } from "@/lib/utils";
 
-import { deleteForm, duplicateForm, unpublishForm } from "@/actions/form";
+import { FileText, Search } from "lucide-react";
+
 import { useCopyPublicLink } from "@/hooks/use-copy-public-link";
-import { computeFormRates } from "@/lib/form-metrics";
-import { FilterTabsBar, type FilterTabOption } from "@/components/shared/filter-tabs-bar";
+
+import CreateForm from "./createForm";
+import {
+  CompletionCell,
+  FormIdentity,
+  FormRowActions,
+  MobileMetricTile,
+} from "./form-row-parts";
+
+import { FilterTabsBar } from "@/components/shared/filter-tabs-bar";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -19,33 +45,14 @@ import {
 } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@/components/ui/empty";
-import CreateForm from "./createForm";
-import {
-  CompletionCell,
-  FormIdentity,
-  FormRowActions,
-  MobileMetricTile,
-  type FormItem,
-} from "./form-row-parts";
+
+import { deleteForm, duplicateForm, unpublishForm } from "@/actions/form";
+
+import { computeFormRates } from "@/lib/form-metrics";
+import { cn } from "@/lib/utils";
+
+import type { FilterTabOption } from "@/components/shared/filter-tabs-bar";
+import type { FormItem } from "./form-row-parts";
 
 export type { FormItem };
 
@@ -261,7 +268,7 @@ export function FormsView({ forms }: FormsViewProps) {
                     <TableHead className="hidden h-10 w-24 px-4 text-center font-mono text-[10px] font-medium tracking-[0.12em] text-muted-foreground uppercase lg:table-cell">
                       Bounce
                     </TableHead>
-                    <TableHead className="h-10 w-28 pl-4 pr-5 text-right font-mono text-[10px] font-medium tracking-[0.12em] text-muted-foreground uppercase">
+                    <TableHead className="h-10 w-24 pl-4 pr-5 text-right font-mono text-[10px] font-medium tracking-[0.12em] text-muted-foreground uppercase">
                       Actions
                     </TableHead>
                   </TableRow>

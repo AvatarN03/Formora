@@ -1,7 +1,6 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 import {
   Select,
@@ -10,7 +9,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Tabs,
+  TabsIndicator,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs";
+
+import { cn } from "@/lib/utils";
 
 export interface FilterTabOption<T extends string = string> {
   value: T;
@@ -66,6 +72,7 @@ export function FilterTabsBar<T extends string>({
           className="w-auto"
         >
         <TabsList className="h-9 w-auto flex-nowrap gap-1 rounded-lg border border-border/60 bg-background p-1 shadow-2xs">
+          <TabsIndicator className="rounded-md" />
           {tabs.map((tab) => {
             const isActive = tab.value === activeTab;
 
@@ -74,9 +81,9 @@ export function FilterTabsBar<T extends string>({
                 key={tab.value}
                 value={tab.value}
                 className={cn(
-                  "h-7 flex-initial gap-1.5 rounded-md border border-transparent px-3 text-xs font-medium text-muted-foreground transition-colors",
+                  "relative z-10 h-7 flex-initial gap-1.5 rounded-md border border-transparent px-3 text-xs font-medium text-muted-foreground transition-colors duration-200",
                   "not-data-active:hover:bg-muted/60 not-data-active:hover:text-foreground",
-                  "data-active:bg-primary data-active:text-primary-foreground data-active:shadow-xs dark:data-active:border-transparent dark:data-active:bg-primary dark:data-active:text-primary-foreground"
+                  "data-active:bg-transparent data-active:text-primary-foreground data-active:shadow-none dark:data-active:border-transparent dark:data-active:bg-transparent dark:data-active:text-primary-foreground"
                 )}
               >
                 <span>{tab.label}</span>

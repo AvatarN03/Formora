@@ -22,7 +22,7 @@ export function WorkbenchField({
   onToggleRequired,
 }: WorkbenchFieldProps) {
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 lg:min-h-[520px]">
+    <div className="grid grid-cols-1 lg:grid-cols-12 lg:min-h-130">
       {/* Left Column: Field Selector & Inspector */}
       <div className="min-w-0 lg:col-span-5 border-b lg:border-b-0 lg:border-r border-border/60 bg-muted/15 p-4 sm:p-5 space-y-5">
         <div>
