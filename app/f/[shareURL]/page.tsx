@@ -1,13 +1,15 @@
 import { notFound } from "next/navigation";
 
+import FormExpiredView from "@/components/forms/public/FormExpiredView";
 import FormSubmitComponent from "@/components/forms/public/FormSubmitComponent";
 
+import { isFormExpired } from "@/lib/form-expiry";
 import {
   getPublishedFormByShareURL,
   getPublishedFormMetadata,
 } from "@/lib/form-queries";
 import { parseFormElements } from "@/lib/form-validation";
-import { BRAND_NAME, formatFormPageTitle } from "@/lib/metadata";
+import { BRAND_NAME, NO_INDEX_ROBOTS, formatFormPageTitle } from "@/lib/metadata";
 
 import type { Metadata } from "next";
 
@@ -22,6 +24,13 @@ export async function generateMetadata({
   if (!form) {
     return {
       title: "Form Not Found",
+    };
+  }
+
+  if (isFormExpired(form.expiresAt)) {
+    return {
+      title: formatFormPageTitle(form.name, "Expired"),
+      robots: NO_INDEX_ROBOTS,
     };
   }
 
@@ -59,6 +68,14 @@ export default async function PublicFormPage({
     throw error;
   }
 
+  if (form.isExpired) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12 text-foreground sm:px-6">
+        <FormExpiredView name={form.name} expiresAt={form.expiresAt} />
+      </main>
+    );
+  }
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-background px-4 py-12 text-foreground sm:px-6">
       <FormSubmitComponent
@@ -66,6 +83,8 @@ export default async function PublicFormPage({
         name={form.name}
         description={form.description}
         responsePolicy={form.responsePolicy ?? "ONE_PER_BROWSER"}
+        rateLimitPerHour={form.rateLimitPerHour}
+        expiresAt={form.expiresAt}
         content={parseFormElements(form.publishedContent ?? form.content)}
       />
     </main>

@@ -8,6 +8,7 @@ import { EyeOff, Globe, MoreVertical } from "lucide-react";
 
 import Designer from "@/components/builder/Designer";
 import DragOverlayWrapper from "@/components/builder/DragOverlayWrapper";
+import ExpiryControl from "@/components/builder/ExpiryControl";
 import { InlineEditableText } from "@/components/builder/InlineEditableText";
 import PreviewDialogBtn from "@/components/builder/PreviewDialogBtn";
 import PublishFormBtn, {
@@ -46,6 +47,7 @@ import {
   updateFormName,
 } from "@/actions/form";
 
+import { isFormExpired } from "@/lib/form-expiry";
 import {
   canPublishForm,
   getPublishedFormLimitMessage,
@@ -80,6 +82,7 @@ export type FormBuilderData = Pick<
   | "name"
   | "description"
   | "published"
+  | "expiresAt"
   | "responsePolicy"
   | "rateLimitPerHour"
   | "content"
@@ -99,6 +102,9 @@ const FormBuilder = ({
   const [isSaving, setIsSaving] = useState(false);
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isPublished, setIsPublished] = useState(form.published);
+  const [expiresAt, setExpiresAt] = useState<Date | null>(
+    form.expiresAt ? new Date(form.expiresAt) : null,
+  );
   const [publishedCount, setPublishedCount] = useState(publishedFormsCount);
   const [responsePolicy, setResponsePolicy] = useState<FormResponsePolicy>(
     form.responsePolicy ?? "ONE_PER_BROWSER",
@@ -118,22 +124,28 @@ const FormBuilder = ({
   const currentContent = useMemo(() => JSON.stringify(elements), [elements]);
   const hasUnsavedChanges = currentContent !== savedContent;
   const hasUnpublishedChanges = isPublished && currentContent !== publishedContent;
-  const publishBlocked = !canPublishForm(publishedCount, isPublished);
+  const isExpired = isPublished && isFormExpired(expiresAt);
+  const isLive = isPublished && !isExpired;
+  const publishBlocked = !canPublishForm(publishedCount, isLive);
 
   const [syncedForm, setSyncedForm] = useState({
     name: form.name,
     description: form.description,
     published: form.published,
+    expiresAt: form.expiresAt ? new Date(form.expiresAt).getTime() : null,
     publishedFormsCount,
     responsePolicy: form.responsePolicy,
     content: form.content,
     publishedContent: form.publishedContent,
   });
 
+  const incomingExpiresMs = form.expiresAt ? new Date(form.expiresAt).getTime() : null;
+
   if (
     syncedForm.name !== form.name ||
     syncedForm.description !== form.description ||
     syncedForm.published !== form.published ||
+    syncedForm.expiresAt !== incomingExpiresMs ||
     syncedForm.publishedFormsCount !== publishedFormsCount ||
     syncedForm.responsePolicy !== form.responsePolicy ||
     syncedForm.content !== form.content ||
@@ -143,6 +155,7 @@ const FormBuilder = ({
       name: form.name,
       description: form.description,
       published: form.published,
+      expiresAt: incomingExpiresMs,
       publishedFormsCount,
       responsePolicy: form.responsePolicy,
       content: form.content,
@@ -153,6 +166,9 @@ const FormBuilder = ({
       setFormDescription(form.description);
     }
     if (syncedForm.published !== form.published) setIsPublished(form.published);
+    if (syncedForm.expiresAt !== incomingExpiresMs) {
+      setExpiresAt(form.expiresAt ? new Date(form.expiresAt) : null);
+    }
     if (syncedForm.publishedFormsCount !== publishedFormsCount) {
       setPublishedCount(publishedFormsCount);
     }
@@ -274,8 +290,11 @@ const FormBuilder = ({
     setIsUnpublishing(true);
     try {
       await unpublishForm(String(form.id));
+      if (isLive) {
+        setPublishedCount((count) => Math.max(0, count - 1));
+      }
       setIsPublished(false);
-      setPublishedCount((count) => Math.max(0, count - 1));
+      setExpiresAt(null);
       toast.add({
         title: "Form unpublished",
         description: "The public link is now paused until you publish again.",
@@ -293,7 +312,7 @@ const FormBuilder = ({
   };
 
   const openPublishDialog = () => {
-    if (publishBlocked && !isPublished) {
+    if (publishBlocked && !isLive) {
       toast.add({
         title: "Live form limit reached",
         description: getPublishedFormLimitMessage(),
@@ -321,14 +340,17 @@ const FormBuilder = ({
         formId={String(form.id)}
         elements={elements}
         isRepublish={isPublished}
+        isExpired={isExpired}
+        currentExpiresAt={expiresAt}
         publishBlocked={publishBlocked}
-        onPublished={(publicURL) => {
+        onPublished={(publicURL, nextExpiresAt) => {
           setSavedContent(currentContent);
           setPublishedContent(currentContent);
-          if (!isPublished) {
+          if (!isLive && !isFormExpired(nextExpiresAt)) {
             setPublishedCount((count) => count + 1);
           }
           setIsPublished(true);
+          setExpiresAt(nextExpiresAt);
           setPublishedUrl(publicURL);
         }}
       />
@@ -383,10 +405,11 @@ const FormBuilder = ({
                     </Button>
                   )}
 
-                  {(!isPublished || hasUnpublishedChanges) && (
+                  {(!isPublished || hasUnpublishedChanges || isExpired) && (
                     <PublishFormBtn
                       elements={elements}
                       isRepublish={isPublished}
+                      isExpired={isExpired}
                       publishBlocked={publishBlocked}
                       onClick={openPublishDialog}
                     />
@@ -410,12 +433,12 @@ const FormBuilder = ({
                       <MoreVertical className="size-4" />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-44">
-                      {(!isPublished || hasUnpublishedChanges) && (
+                      {(!isPublished || hasUnpublishedChanges || isExpired) && (
                         <DropdownMenuItem
                           disabled={elements.length === 0}
-                          aria-disabled={publishBlocked && !isPublished}
+                          aria-disabled={publishBlocked && !isLive}
                           className={
-                            publishBlocked && !isPublished
+                            publishBlocked && !isLive
                               ? "cursor-not-allowed opacity-50"
                               : undefined
                           }
@@ -493,18 +516,35 @@ const FormBuilder = ({
                   />
                 </ButtonGroup>
 
-                <ButtonGroup className="[--radius-4xl:var(--radius)]">
-                  <ResponsePolicyControl
-                    formId={String(form.id)}
-                    initialPolicy={responsePolicy}
-                    onPolicyChange={setResponsePolicy}
-                  />
-                  <RateLimitControl
-                    formId={String(form.id)}
-                    initialRateLimit={form.rateLimitPerHour}
-                    lockedByIpPolicy={responsePolicy === "ONE_PER_IP"}
-                  />
-                </ButtonGroup>
+                <div className="flex flex-wrap items-center justify-end gap-2">
+                  {isPublished ? (
+                    <ExpiryControl
+                      formId={String(form.id)}
+                      expiresAt={expiresAt}
+                      onExpiryUpdated={(nextExpiresAt) => {
+                        const wasLive = isLive;
+                        const nowLive = !isFormExpired(nextExpiresAt);
+                        if (!wasLive && nowLive) {
+                          setPublishedCount((count) => count + 1);
+                        }
+                        setExpiresAt(nextExpiresAt);
+                      }}
+                    />
+                  ) : null}
+
+                  <ButtonGroup className="[--radius-4xl:var(--radius)]">
+                    <ResponsePolicyControl
+                      formId={String(form.id)}
+                      initialPolicy={responsePolicy}
+                      onPolicyChange={setResponsePolicy}
+                    />
+                    <RateLimitControl
+                      formId={String(form.id)}
+                      initialRateLimit={form.rateLimitPerHour}
+                      lockedByIpPolicy={responsePolicy === "ONE_PER_IP"}
+                    />
+                  </ButtonGroup>
+                </div>
               </div>
             </div>
           </section>

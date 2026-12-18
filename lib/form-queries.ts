@@ -6,6 +6,7 @@ import { headers } from "next/headers";
 import { auth } from "@clerk/nextjs/server";
 
 import prisma from "@/lib/prisma";
+import { isFormExpired } from "@/lib/form-expiry";
 import { computeFormRates } from "@/lib/form-metrics";
 import { parseFormId, validateShareURL } from "@/lib/form-validation";
 import { isPrefetchRequest } from "@/lib/submission-security";
@@ -45,7 +46,7 @@ export async function getFormStats(userId: string) {
   };
 }
 
-/** Returns total and published form counts for a user via a single indexed group-by query. */
+/** Returns total and currently live (published and non-expired) form counts for a user. */
 export const getUserFormCounts = cache(async (userId: string) => {
   const { userId: authenticatedUserId } = await auth();
 
@@ -53,20 +54,17 @@ export const getUserFormCounts = cache(async (userId: string) => {
     throw new Error("Unauthorized");
   }
 
-  const groups = await prisma.form.groupBy({
-    by: ["published"],
-    where: { userId },
-    _count: { _all: true },
-  });
-
-  let totalForms = 0;
-  let publishedForms = 0;
-  for (const group of groups) {
-    totalForms += group._count._all;
-    if (group.published) {
-      publishedForms += group._count._all;
-    }
-  }
+  const now = new Date();
+  const [totalForms, publishedForms] = await Promise.all([
+    prisma.form.count({ where: { userId } }),
+    prisma.form.count({
+      where: {
+        userId,
+        published: true,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+    }),
+  ]);
 
   return { totalForms, publishedForms };
 });
@@ -87,6 +85,7 @@ export async function getForms(userId: string) {
       name: true,
       description: true,
       published: true,
+      expiresAt: true,
       visits: true,
       submissions: true,
       shareURL: true,
@@ -110,6 +109,7 @@ export async function getFormById(id: string) {
       name: true,
       description: true,
       published: true,
+      expiresAt: true,
       responsePolicy: true,
       rateLimitPerHour: true,
       content: true,
@@ -146,6 +146,7 @@ export async function getFormResponses(id: string) {
       submissions: true,
       shareURL: true,
       published: true,
+      expiresAt: true,
       responsePolicy: true,
       rateLimitPerHour: true,
       _count: {
@@ -192,6 +193,8 @@ export async function getPublishedFormByShareURL(shareURL: string) {
       content: true,
       publishedContent: true,
       responsePolicy: true,
+      rateLimitPerHour: true,
+      expiresAt: true,
     },
   });
 
@@ -199,15 +202,19 @@ export async function getPublishedFormByShareURL(shareURL: string) {
     throw new Error("Published form not found");
   }
 
+  const expired = isFormExpired(form.expiresAt);
   const requestHeaders = await headers();
-  if (!isPrefetchRequest(requestHeaders)) {
+  if (!expired && !isPrefetchRequest(requestHeaders)) {
     await prisma.form.update({
       where: { id: form.id },
       data: { visits: { increment: 1 } },
     });
   }
 
-  return form;
+  return {
+    ...form,
+    isExpired: expired,
+  };
 }
 
 /** Read-only form title lookup for authenticated dashboard metadata (no content or submission payload). */
@@ -246,6 +253,7 @@ export const getPublishedFormMetadata = cache(async (shareURL: string) => {
     select: {
       name: true,
       description: true,
+      expiresAt: true,
     },
   });
 });

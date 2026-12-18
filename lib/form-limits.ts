@@ -38,14 +38,15 @@ export function assertCanCreateForm(
 
 /**
  * Returns whether a form can be published under the live-form quota.
- * Re-publishing an already-live form is always allowed so edits can still be pushed.
+ * Re-publishing an already-live (published and non-expired) form is allowed so edits
+ * can still be pushed, whereas expired forms re-entering live status count against the cap.
  */
 export function canPublishForm(
   currentPublishedCount: number,
-  isAlreadyPublished = false,
+  isAlreadyLive = false,
   limit = MAX_PUBLISHED_FORMS_PER_USER,
 ): boolean {
-  if (isAlreadyPublished) {
+  if (isAlreadyLive) {
     return true;
   }
 
@@ -56,13 +57,13 @@ export function canPublishForm(
   );
 }
 
-/** Throws a user-facing error when publishing a draft would exceed the live-form quota. */
+/** Throws a user-facing error when publishing a draft or expired form would exceed the live-form quota. */
 export function assertCanPublishForm(
   currentPublishedCount: number,
-  isAlreadyPublished = false,
+  isAlreadyLive = false,
   limit = MAX_PUBLISHED_FORMS_PER_USER,
 ): void {
-  if (!canPublishForm(currentPublishedCount, isAlreadyPublished, limit)) {
+  if (!canPublishForm(currentPublishedCount, isAlreadyLive, limit)) {
     throw new Error(getPublishedFormLimitMessage(limit));
   }
 }

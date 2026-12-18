@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { formatDistanceToNow } from "date-fns";
 import {
+  CalendarOff,
   Check,
   Copy,
   CopyPlus,
@@ -29,6 +30,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
+import {
+  formatExpiryDateTime,
+  formatExpirySummary,
+  getFormLifecycleStatus,
+} from "@/lib/form-expiry";
 import { cn } from "@/lib/utils";
 
 export interface FormItem {
@@ -37,6 +43,7 @@ export interface FormItem {
   name: string;
   description: string;
   published: boolean;
+  expiresAt: Date | null;
   visits: number;
   submissions: number;
   shareURL: string;
@@ -56,8 +63,22 @@ function absoluteDate(date: Date) {
 }
 
 /** Publication state as a leading icon chip instead of a dedicated column. */
-export function StatusIcon({ published, name }: { published: boolean; name: string }) {
-  const Icon = published ? Globe : FilePenLine;
+export function StatusIcon({
+  published,
+  expiresAt,
+  name,
+}: {
+  published: boolean;
+  expiresAt: Date | null;
+  name: string;
+}) {
+  const status = getFormLifecycleStatus({ published, expiresAt });
+  const Icon =
+    status === "live"
+      ? Globe
+      : status === "expired"
+        ? CalendarOff
+        : FilePenLine;
 
   return (
     <Tooltip>
@@ -65,12 +86,14 @@ export function StatusIcon({ published, name }: { published: boolean; name: stri
         render={
           <span
             role="img"
-            aria-label={`${name} is ${published ? "published" : "a draft"}`}
+            aria-label={`${name} is ${status === "live" ? "published" : status === "expired" ? "expired" : "a draft"}`}
             className={cn(
               "inline-flex size-8 shrink-0 items-center justify-center rounded-lg",
-              published
+              status === "live"
                 ? "border border-orange-500/40 bg-orange-500 text-white shadow-xs dark:border-orange-400/40 dark:text-black"
-                : "border border-border/70 bg-muted/40 text-muted-foreground",
+                : status === "expired"
+                  ? "border border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                  : "border border-border/70 bg-muted/40 text-muted-foreground",
             )}
           />
         }
@@ -78,7 +101,13 @@ export function StatusIcon({ published, name }: { published: boolean; name: stri
         <Icon className="size-4" />
       </TooltipTrigger>
       <TooltipContent>
-        {published ? "Published — live and collecting responses" : "Draft — not published yet"}
+        {status === "live"
+          ? expiresAt
+            ? `Published — closes ${formatExpiryDateTime(expiresAt)}`
+            : "Published — live and collecting responses"
+          : status === "expired"
+            ? `Expired — closed ${expiresAt ? formatExpiryDateTime(expiresAt) : ""}`
+            : "Draft — not published yet"}
       </TooltipContent>
     </Tooltip>
   );
@@ -131,11 +160,20 @@ export function CompletionCell({ value, className }: { value: number; className?
   );
 }
 
-/** Leading status icon, form title, description, and creation timestamp. */
+/** Leading status icon, form title, description, and creation/expiry metadata. */
 export function FormIdentity({ form }: { form: FormItem }) {
+  const status = getFormLifecycleStatus(form);
+  const expirySummary = form.published
+    ? formatExpirySummary(form.expiresAt)
+    : null;
+
   return (
     <div className="flex min-w-0 items-start gap-3">
-      <StatusIcon published={form.published} name={form.name} />
+      <StatusIcon
+        published={form.published}
+        expiresAt={form.expiresAt}
+        name={form.name}
+      />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-baseline gap-2">
           <Link
@@ -151,9 +189,29 @@ export function FormIdentity({ form }: { form: FormItem }) {
             {relativeDate(form.createdAt)}
           </span>
         </div>
-        <p className="mt-0.5 hidden truncate text-xs text-muted-foreground md:block">
-          {form.description || "No description yet."}
-        </p>
+        <div className="mt-0.5 flex min-w-0 items-center gap-2">
+          <p className="hidden min-w-0 truncate text-xs text-muted-foreground md:block">
+            {form.description || "No description yet."}
+          </p>
+          {expirySummary ? (
+            <span
+              title={
+                form.expiresAt
+                  ? formatExpiryDateTime(form.expiresAt)
+                  : "No automatic expiration"
+              }
+              className={cn(
+                "shrink-0 font-mono text-[10px]",
+                status === "expired"
+                  ? "font-medium text-amber-700 dark:text-amber-300"
+                  : "text-muted-foreground/75",
+              )}
+            >
+              <span className="hidden md:inline">· </span>
+              {expirySummary}
+            </span>
+          ) : null}
+        </div>
         <span
           title={`Created ${absoluteDate(form.createdAt)}`}
           className="mt-1 block font-mono text-[10px] text-muted-foreground/70 sm:hidden"

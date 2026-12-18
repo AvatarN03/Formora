@@ -48,6 +48,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { deleteForm, duplicateForm, unpublishForm } from "@/actions/form";
 
+import { getFormLifecycleStatus } from "@/lib/form-expiry";
 import { canCreateForm, getFormLimitMessage } from "@/lib/form-limits";
 import { computeFormRates } from "@/lib/form-metrics";
 import { cn } from "@/lib/utils";
@@ -61,15 +62,16 @@ interface FormsViewProps {
   forms: FormItem[];
 }
 
-const FILTER_TABS: FilterTabOption<"all" | "published" | "draft">[] = [
+const FILTER_TABS: FilterTabOption<"all" | "live" | "expired" | "draft">[] = [
   { value: "all", label: "All" },
-  { value: "published", label: "Published" },
+  { value: "live", label: "Live" },
+  { value: "expired", label: "Expired" },
   { value: "draft", label: "Drafts" },
 ];
 
 export function FormsView({ forms }: FormsViewProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"all" | "published" | "draft">("all");
+  const [activeTab, setActiveTab] = useState<"all" | "live" | "expired" | "draft">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [formToDelete, setFormToDelete] = useState<FormItem | null>(null);
   const [deleteConfirmName, setDeleteConfirmName] = useState("");
@@ -175,8 +177,9 @@ export function FormsView({ forms }: FormsViewProps) {
 
   const filteredForms = useMemo(() => {
     return forms.filter((form) => {
-      if (activeTab === "published" && !form.published) return false;
-      if (activeTab === "draft" && form.published) return false;
+      if (activeTab !== "all" && getFormLifecycleStatus(form) !== activeTab) {
+        return false;
+      }
 
       if (searchQuery.trim()) {
         const query = searchQuery.toLowerCase().trim();
@@ -192,17 +195,21 @@ export function FormsView({ forms }: FormsViewProps) {
   }, [forms, activeTab, searchQuery]);
 
   const selectionLabel =
-    activeTab === "published"
+    activeTab === "live"
       ? filteredForms.length === 1
-        ? "published form"
-        : "published forms"
-      : activeTab === "draft"
+        ? "live form"
+        : "live forms"
+      : activeTab === "expired"
         ? filteredForms.length === 1
-          ? "draft"
-          : "drafts"
-        : filteredForms.length === 1
-          ? "form"
-          : "forms";
+          ? "expired form"
+          : "expired forms"
+        : activeTab === "draft"
+          ? filteredForms.length === 1
+            ? "draft"
+            : "drafts"
+          : filteredForms.length === 1
+            ? "form"
+            : "forms";
 
   return (
     <TooltipProvider delay={150}>

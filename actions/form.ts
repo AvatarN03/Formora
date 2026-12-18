@@ -9,6 +9,12 @@ import { auth } from "@clerk/nextjs/server";
 import { Prisma } from "@prisma/client";
 
 import {
+  formExpirySchema,
+  isFormExpired,
+  resolveExpiresAt,
+  type FormExpiryInput,
+} from "@/lib/form-expiry";
+import {
   assertCanCreateForm,
   assertCanPublishForm,
   buildDuplicateFormName,
@@ -21,6 +27,9 @@ import {
 } from "@/lib/form-validation";
 import prisma from "@/lib/prisma";
 import {
+  ONE_HOUR_MS,
+  computeRetryAfterSeconds,
+  formatRetryAfterMessage,
   getClientIp,
   hashIpAddress,
   isPublicIp,
@@ -186,19 +195,25 @@ export const unpublishForm = async (id: string) => {
   }
 
   const formId = parseFormId(id);
-  const result = await prisma.form.updateMany({
+  const form = await prisma.form.findFirst({
     where: { id: formId, userId },
-    data: { published: false },
+    select: { id: true, shareURL: true },
   });
 
-  if (result.count === 0) {
+  if (!form) {
     throw new Error("Form not found");
   }
+
+  await prisma.form.update({
+    where: { id: form.id },
+    data: { published: false, expiresAt: null },
+  });
 
   revalidatePath(`/builder/${id}`);
   revalidatePath(`/builder/${id}/preview`);
   revalidatePath(`/forms/${id}`);
   revalidatePath("/console");
+  revalidatePath(`/f/${form.shareURL}`);
 };
 
 export const deleteForm = async (id: string) => {
@@ -279,6 +294,7 @@ export const duplicateForm = async (id: string) => {
             responsePolicy: source.responsePolicy,
             rateLimitPerHour: source.rateLimitPerHour,
             published: false,
+            expiresAt: null,
           },
           select: { id: true },
         });
@@ -387,33 +403,52 @@ export const saveFormContent = async (id: string, content: string) => {
   revalidatePath(`/builder/${id}/preview`);
 };
 
-export const publishForm = async (id: string, content: string) => {
+export const publishForm = async (
+  id: string,
+  content: string,
+  expiry: FormExpiryInput,
+): Promise<{ shareURL: string; expiresAt: Date | null }> => {
   const { userId } = await auth();
 
   if (!userId) {
     throw new Error("Unauthorized");
   }
 
+  const parsedExpiry = formExpirySchema.safeParse(expiry);
+  if (!parsedExpiry.success) {
+    throw new Error(
+      parsedExpiry.error.issues[0]?.message ?? "Invalid expiry configuration.",
+    );
+  }
+
   const formId = parseFormId(id);
   validateContent(content, true);
+
+  const now = new Date();
+  const expiresAt = resolveExpiresAt(parsedExpiry.data, now);
 
   const shareURL = await prisma.$transaction(async (tx) => {
     await lockUserFormQuota(tx, userId);
 
     const form = await tx.form.findFirst({
       where: { id: formId, userId },
-      select: { id: true, shareURL: true, published: true },
+      select: { id: true, shareURL: true, published: true, expiresAt: true },
     });
 
     if (!form) {
       throw new Error("Form not found");
     }
 
-    if (!form.published) {
-      const publishedCount = await tx.form.count({
-        where: { userId, published: true },
+    const isAlreadyLive = form.published && !isFormExpired(form.expiresAt, now);
+    if (!isAlreadyLive) {
+      const liveCount = await tx.form.count({
+        where: {
+          userId,
+          published: true,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+        },
       });
-      assertCanPublishForm(publishedCount, form.published);
+      assertCanPublishForm(liveCount, false);
     }
 
     await tx.form.update({
@@ -422,6 +457,7 @@ export const publishForm = async (id: string, content: string) => {
         content,
         publishedContent: content,
         published: true,
+        expiresAt,
       },
     });
 
@@ -432,8 +468,75 @@ export const publishForm = async (id: string, content: string) => {
   revalidatePath(`/builder/${id}/preview`);
   revalidatePath(`/forms/${id}`);
   revalidatePath("/console");
+  revalidatePath(`/f/${shareURL}`);
 
-  return shareURL;
+  return { shareURL, expiresAt };
+};
+
+export const updateFormExpiry = async (
+  id: string,
+  expiry: FormExpiryInput,
+): Promise<{ expiresAt: Date | null }> => {
+  const { userId } = await auth();
+
+  if (!userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const parsedExpiry = formExpirySchema.safeParse(expiry);
+  if (!parsedExpiry.success) {
+    throw new Error(
+      parsedExpiry.error.issues[0]?.message ?? "Invalid expiry configuration.",
+    );
+  }
+
+  const formId = parseFormId(id);
+  const now = new Date();
+  const expiresAt = resolveExpiresAt(parsedExpiry.data, now);
+
+  const shareURL = await prisma.$transaction(async (tx) => {
+    await lockUserFormQuota(tx, userId);
+
+    const form = await tx.form.findFirst({
+      where: { id: formId, userId },
+      select: { id: true, shareURL: true, published: true, expiresAt: true },
+    });
+
+    if (!form) {
+      throw new Error("Form not found");
+    }
+
+    if (!form.published) {
+      throw new Error("Publish the form before setting an expiry date.");
+    }
+
+    const isAlreadyLive = !isFormExpired(form.expiresAt, now);
+    if (!isAlreadyLive) {
+      const liveCount = await tx.form.count({
+        where: {
+          userId,
+          published: true,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+        },
+      });
+      assertCanPublishForm(liveCount, false);
+    }
+
+    await tx.form.update({
+      where: { id: form.id },
+      data: { expiresAt },
+    });
+
+    return form.shareURL;
+  });
+
+  revalidatePath(`/builder/${id}`);
+  revalidatePath(`/builder/${id}/preview`);
+  revalidatePath(`/forms/${id}`);
+  revalidatePath("/console");
+  revalidatePath(`/f/${shareURL}`);
+
+  return { expiresAt };
 };
 
 function hashSubmissionKey(submissionKey: string) {
@@ -502,7 +605,6 @@ async function getClientLocationLabel(requestHeaders: Headers, ip: string | null
 
 const browserTokenCookieName = "formora_browser_token";
 const rateLimitCookiePrefix = "formora_rl_";
-const oneHourMs = 60 * 60 * 1000;
 
 function getBrowserTokenSecret() {
   if (process.env.SUBMISSION_COOKIE_SECRET) {
@@ -557,7 +659,7 @@ function readSignedRateLimitTimestamps(
   try {
     const parsed: unknown = JSON.parse(payload);
     if (!Array.isArray(parsed)) return [];
-    const windowStart = nowMs - oneHourMs;
+    const windowStart = nowMs - ONE_HOUR_MS;
     return parsed.filter(
       (ts): ts is number =>
         typeof ts === "number" &&
@@ -604,32 +706,60 @@ function readOrCreateBrowserToken(cookieStore: Awaited<ReturnType<typeof cookies
   return token;
 }
 
-export const getSubmissionStatus = async (
-  shareURL: string,
-): Promise<{
+export type SubmissionStatusResult = {
   alreadySubmitted: boolean;
   reason?: "browser" | "ip";
   networkUnverified?: boolean;
-}> => {
+  expired?: boolean;
+  notFound?: boolean;
+  rateLimited?: boolean;
+  retryAfterSeconds?: number;
+};
+
+export type SubmitFormResult =
+  | { status: "submitted"; duplicate: false; submissionId: number }
+  | { status: "duplicate"; duplicate: true; reason: "browser" | "ip" }
+  | { status: "expired"; duplicate: false }
+  | {
+      status: "rate_limited";
+      duplicate: false;
+      retryAfterSeconds: number;
+      message: string;
+    }
+  | { status: "network_unverified"; duplicate: false }
+  | { status: "error"; duplicate: false; message: string };
+
+export const getSubmissionStatus = async (
+  shareURL: string,
+): Promise<SubmissionStatusResult> => {
   validateShareURL(shareURL);
 
   const form = await prisma.form.findFirst({
     where: { shareURL, published: true },
-    select: { id: true, responsePolicy: true },
+    select: {
+      id: true,
+      responsePolicy: true,
+      rateLimitPerHour: true,
+      expiresAt: true,
+    },
   });
 
-  if (!form || form.responsePolicy === "UNLIMITED") {
-    return { alreadySubmitted: false };
+  if (!form) {
+    return { alreadySubmitted: false, notFound: true };
   }
 
-  const cookieStore = await cookies();
-  const browserToken = readSignedBrowserToken(cookieStore);
-  const browserTokenHash = browserToken ? hashSubmissionKey(browserToken) : null;
+  const nowMs = Date.now();
+  const now = new Date(nowMs);
+  if (isFormExpired(form.expiresAt, now)) {
+    return { alreadySubmitted: false, expired: true };
+  }
+
+  const needsIpCheck =
+    form.responsePolicy === "ONE_PER_IP" || form.rateLimitPerHour > 0;
+  const ipHash = needsIpCheck ? hashClientIp(getClientIp(await headers())) : null;
 
   let networkUnverified = false;
   if (form.responsePolicy === "ONE_PER_IP") {
-    const ipHash = hashClientIp(getClientIp(await headers()));
-
     if (ipHash) {
       const existingByIp = await prisma.formSubmission.findFirst({
         where: { formId: form.id, ipHash },
@@ -643,42 +773,100 @@ export const getSubmissionStatus = async (
     }
   }
 
-  if (!browserTokenHash) {
-    return {
-      alreadySubmitted: false,
-      ...(networkUnverified ? { networkUnverified: true } : {}),
-    };
+  const cookieStore = await cookies();
+  const isRestrictedPolicy =
+    form.responsePolicy === "ONE_PER_BROWSER" || form.responsePolicy === "ONE_PER_IP";
+
+  if (isRestrictedPolicy) {
+    const browserToken = readSignedBrowserToken(cookieStore);
+    const browserTokenHash = browserToken ? hashSubmissionKey(browserToken) : null;
+
+    if (browserTokenHash) {
+      const existingByBrowser = await prisma.formSubmission.findFirst({
+        where: {
+          formId: form.id,
+          browserTokenHash,
+        },
+        select: { id: true },
+      });
+
+      if (existingByBrowser) {
+        return { alreadySubmitted: true, reason: "browser" };
+      }
+    }
   }
 
-  const existingByBrowser = await prisma.formSubmission.findFirst({
-    where: {
-      formId: form.id,
-      browserTokenHash,
-    },
-    select: { id: true },
-  });
+  if (networkUnverified) {
+    return { alreadySubmitted: false, networkUnverified: true };
+  }
 
-  return existingByBrowser
-    ? { alreadySubmitted: true, reason: "browser" }
-    : {
-        alreadySubmitted: false,
-        ...(networkUnverified ? { networkUnverified: true } : {}),
-      };
+  if (form.responsePolicy !== "ONE_PER_IP" && form.rateLimitPerHour > 0) {
+    if (ipHash) {
+      const windowStart = new Date(nowMs - ONE_HOUR_MS);
+      const recentSubmissions = await prisma.formSubmission.findMany({
+        where: {
+          formId: form.id,
+          ipHash,
+          createdAt: { gte: windowStart },
+        },
+        orderBy: { createdAt: "asc" },
+        take: form.rateLimitPerHour,
+        select: { createdAt: true },
+      });
+
+      if (recentSubmissions.length >= form.rateLimitPerHour) {
+        const oldestMs = recentSubmissions[0]!.createdAt.getTime();
+        return {
+          alreadySubmitted: false,
+          rateLimited: true,
+          retryAfterSeconds: computeRetryAfterSeconds(oldestMs, ONE_HOUR_MS, nowMs),
+        };
+      }
+    } else {
+      const fallbackTimestamps = readSignedRateLimitTimestamps(
+        cookieStore,
+        form.id,
+        nowMs,
+      );
+      if (fallbackTimestamps.length >= form.rateLimitPerHour) {
+        const oldestMs = Math.min(...fallbackTimestamps);
+        return {
+          alreadySubmitted: false,
+          rateLimited: true,
+          retryAfterSeconds: computeRetryAfterSeconds(oldestMs, ONE_HOUR_MS, nowMs),
+        };
+      }
+    }
+  }
+
+  return { alreadySubmitted: false };
 };
 
 export const submitForm = async (
   shareURL: string,
   content: string,
   submissionKey: string,
-): Promise<{ duplicate: boolean; reason?: "browser" | "ip"; submissionId?: number }> => {
-  validateShareURL(shareURL);
+): Promise<SubmitFormResult> => {
+  try {
+    validateShareURL(shareURL);
+  } catch (error) {
+    return {
+      status: "error",
+      duplicate: false,
+      message: error instanceof Error ? error.message : "Invalid form link",
+    };
+  }
 
   if (
     typeof submissionKey !== "string" ||
     submissionKey.length < 16 ||
     submissionKey.length > 200
   ) {
-    throw new Error("Invalid submission key");
+    return {
+      status: "error",
+      duplicate: false,
+      message: "Invalid submission key",
+    };
   }
 
   const form = await prisma.form.findFirst({
@@ -689,20 +877,45 @@ export const submitForm = async (
       publishedContent: true,
       responsePolicy: true,
       rateLimitPerHour: true,
+      expiresAt: true,
     },
   });
 
   if (!form) {
-    throw new Error("Form not found");
+    return {
+      status: "error",
+      duplicate: false,
+      message: "Form not found",
+    };
+  }
+
+  const nowMs = Date.now();
+  const now = new Date(nowMs);
+  if (isFormExpired(form.expiresAt, now)) {
+    return { status: "expired", duplicate: false };
   }
 
   const activeFormContent = form.publishedContent ?? form.content;
-  const validatedContent = validateSubmission(activeFormContent, content);
+  let validatedContent: string;
+  try {
+    validatedContent = validateSubmission(activeFormContent, content);
+  } catch (error) {
+    return {
+      status: "error",
+      duplicate: false,
+      message:
+        error instanceof Error ? error.message : "Invalid submission data.",
+    };
+  }
+
   const submissionKeyHash = hashSubmissionKey(submissionKey);
   const requestHeaders = await headers();
   const clientIp = getClientIp(requestHeaders);
   const ipHash = hashClientIp(clientIp);
-  const locationLabel = await getClientLocationLabel(requestHeaders, clientIp);
+
+  if (form.responsePolicy === "ONE_PER_IP" && !ipHash) {
+    return { status: "network_unverified", duplicate: false };
+  }
 
   const existingSubmission = await prisma.formSubmission.findFirst({
     where: { formId: form.id, submissionKeyHash },
@@ -710,6 +923,7 @@ export const submitForm = async (
   });
   if (existingSubmission) {
     return {
+      status: "duplicate",
       duplicate: true,
       reason: form.responsePolicy === "ONE_PER_IP" ? "ip" : "browser",
     };
@@ -718,86 +932,189 @@ export const submitForm = async (
   const isRestrictedPolicy =
     form.responsePolicy === "ONE_PER_BROWSER" || form.responsePolicy === "ONE_PER_IP";
   const cookieStore = await cookies();
-  const browserTokenHash = isRestrictedPolicy
-    ? hashSubmissionKey(readOrCreateBrowserToken(cookieStore))
+  const existingBrowserToken = isRestrictedPolicy
+    ? readSignedBrowserToken(cookieStore)
+    : null;
+  const existingBrowserTokenHash = existingBrowserToken
+    ? hashSubmissionKey(existingBrowserToken)
     : null;
 
-  const nowMs = Date.now();
+  // Fast pre-checks before invoking external IP geolocation lookup so blocked
+  // or rate-limited requests fail immediately without network latency.
+  if (form.responsePolicy === "ONE_PER_IP" && ipHash) {
+    const existingByIp = await prisma.formSubmission.findFirst({
+      where: { formId: form.id, ipHash },
+      select: { id: true },
+    });
+    if (existingByIp) {
+      return { status: "duplicate", duplicate: true, reason: "ip" };
+    }
+  }
+
+  if (isRestrictedPolicy && existingBrowserTokenHash) {
+    const existingByBrowser = await prisma.formSubmission.findFirst({
+      where: { formId: form.id, browserTokenHash: existingBrowserTokenHash },
+      select: { id: true },
+    });
+    if (existingByBrowser) {
+      return { status: "duplicate", duplicate: true, reason: "browser" };
+    }
+  }
+
   const fallbackRateTimestamps =
     !ipHash && form.responsePolicy !== "ONE_PER_IP" && form.rateLimitPerHour > 0
       ? readSignedRateLimitTimestamps(cookieStore, form.id, nowMs)
       : null;
 
   if (fallbackRateTimestamps && fallbackRateTimestamps.length >= form.rateLimitPerHour) {
-    throw new Error(
-      "This form has reached its hourly response limit for your network. Please try again later.",
+    const retryAfterSeconds = computeRetryAfterSeconds(
+      Math.min(...fallbackRateTimestamps),
+      ONE_HOUR_MS,
+      nowMs,
     );
+    return {
+      status: "rate_limited",
+      duplicate: false,
+      retryAfterSeconds,
+      message: formatRetryAfterMessage(retryAfterSeconds),
+    };
   }
 
+  if (ipHash && form.responsePolicy !== "ONE_PER_IP" && form.rateLimitPerHour > 0) {
+    const windowStart = new Date(nowMs - ONE_HOUR_MS);
+    const recentSubmissions = await prisma.formSubmission.findMany({
+      where: {
+        formId: form.id,
+        ipHash,
+        createdAt: { gte: windowStart },
+      },
+      orderBy: { createdAt: "asc" },
+      take: form.rateLimitPerHour,
+      select: { createdAt: true },
+    });
+    if (recentSubmissions.length >= form.rateLimitPerHour) {
+      const retryAfterSeconds = computeRetryAfterSeconds(
+        recentSubmissions[0]!.createdAt.getTime(),
+        ONE_HOUR_MS,
+        nowMs,
+      );
+      return {
+        status: "rate_limited",
+        duplicate: false,
+        retryAfterSeconds,
+        message: formatRetryAfterMessage(retryAfterSeconds),
+      };
+    }
+  }
+
+  const browserTokenHash = isRestrictedPolicy
+    ? hashSubmissionKey(readOrCreateBrowserToken(cookieStore))
+    : null;
+
+  // Perform optional geo lookup outside the DB transaction so external HTTP
+  // timeouts never hold a PostgreSQL advisory lock.
+  const locationLabel = await getClientLocationLabel(requestHeaders, clientIp);
+
   try {
-    const result = await prisma.$transaction(async (tx) => {
-      // Serialize concurrent submissions from the same IP so strict IP limits
-      // and hourly rate limits cannot be bypassed by parallel requests.
-      if (ipHash && (form.responsePolicy === "ONE_PER_IP" || form.rateLimitPerHour > 0)) {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${form.id}::int4, hashtext(${ipHash}))`;
+    const result = await prisma.$transaction(async (tx): Promise<SubmitFormResult> => {
+      const currentForm = await tx.form.findFirst({
+        where: { id: form.id, published: true },
+        select: {
+          id: true,
+          expiresAt: true,
+          responsePolicy: true,
+          rateLimitPerHour: true,
+        },
+      });
+
+      if (!currentForm) {
+        return {
+          status: "error",
+          duplicate: false,
+          message: "Form is no longer accepting responses.",
+        };
       }
 
-      if (form.responsePolicy === "ONE_PER_IP") {
+      const txNowMs = Date.now();
+      if (isFormExpired(currentForm.expiresAt, new Date(txNowMs))) {
+        return { status: "expired", duplicate: false };
+      }
+
+      // Serialize concurrent submissions from the same IP so strict IP limits
+      // and hourly rate limits cannot be bypassed by parallel requests.
+      if (
+        ipHash &&
+        (currentForm.responsePolicy === "ONE_PER_IP" ||
+          currentForm.rateLimitPerHour > 0)
+      ) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${currentForm.id}::int4, hashtext(${ipHash}))`;
+      }
+
+      if (currentForm.responsePolicy === "ONE_PER_IP") {
         if (!ipHash) {
-          throw new Error(
-            "Unable to verify your network address for this form's one-response-per-IP policy.",
-          );
+          return { status: "network_unverified", duplicate: false };
         }
 
         const existingByIp = await tx.formSubmission.findFirst({
-          where: { formId: form.id, ipHash },
+          where: { formId: currentForm.id, ipHash },
           select: { id: true },
         });
         if (existingByIp) {
-          return { duplicate: true as const, reason: "ip" as const };
+          return { status: "duplicate", duplicate: true, reason: "ip" };
         }
 
         if (browserTokenHash) {
           const existingByBrowser = await tx.formSubmission.findFirst({
-            where: { formId: form.id, browserTokenHash },
+            where: { formId: currentForm.id, browserTokenHash },
             select: { id: true },
           });
           if (existingByBrowser) {
-            return { duplicate: true as const, reason: "browser" as const };
+            return { status: "duplicate", duplicate: true, reason: "browser" };
           }
         }
       } else {
-        if (form.responsePolicy === "ONE_PER_BROWSER" && browserTokenHash) {
+        if (currentForm.responsePolicy === "ONE_PER_BROWSER" && browserTokenHash) {
           const existingByBrowser = await tx.formSubmission.findFirst({
-            where: { formId: form.id, browserTokenHash },
+            where: { formId: currentForm.id, browserTokenHash },
             select: { id: true },
           });
           if (existingByBrowser) {
-            return { duplicate: true as const, reason: "browser" as const };
+            return { status: "duplicate", duplicate: true, reason: "browser" };
           }
         }
 
-        if (ipHash && form.rateLimitPerHour > 0) {
-          const windowStart = new Date(nowMs - oneHourMs);
-          const recentSubmissions = await tx.formSubmission.count({
+        if (ipHash && currentForm.rateLimitPerHour > 0) {
+          const windowStart = new Date(txNowMs - ONE_HOUR_MS);
+          const recentSubmissions = await tx.formSubmission.findMany({
             where: {
-              formId: form.id,
+              formId: currentForm.id,
               ipHash,
               createdAt: { gte: windowStart },
             },
+            orderBy: { createdAt: "asc" },
+            take: currentForm.rateLimitPerHour,
+            select: { createdAt: true },
           });
 
-          if (recentSubmissions >= form.rateLimitPerHour) {
-            throw new Error(
-              "This form has reached its hourly response limit for your network. Please try again later.",
+          if (recentSubmissions.length >= currentForm.rateLimitPerHour) {
+            const retryAfterSeconds = computeRetryAfterSeconds(
+              recentSubmissions[0]!.createdAt.getTime(),
+              ONE_HOUR_MS,
+              txNowMs,
             );
+            return {
+              status: "rate_limited",
+              duplicate: false,
+              retryAfterSeconds,
+              message: formatRetryAfterMessage(retryAfterSeconds),
+            };
           }
         }
       }
 
       const submission = await tx.formSubmission.create({
         data: {
-          formId: form.id,
+          formId: currentForm.id,
           content: validatedContent,
           submissionKeyHash,
           browserTokenHash,
@@ -808,14 +1125,18 @@ export const submitForm = async (
       });
 
       await tx.form.update({
-        where: { id: form.id },
+        where: { id: currentForm.id },
         data: { submissions: { increment: 1 } },
       });
 
-      return { duplicate: false as const, submissionId: submission.id };
+      return {
+        status: "submitted",
+        duplicate: false,
+        submissionId: submission.id,
+      };
     });
 
-    if (!result.duplicate) {
+    if (result.status === "submitted") {
       if (fallbackRateTimestamps) {
         writeSignedRateLimitTimestamps(cookieStore, form.id, [
           ...fallbackRateTimestamps,
@@ -834,11 +1155,12 @@ export const submitForm = async (
           select: { id: true },
         });
         if (existingByBrowser) {
-          return { duplicate: true, reason: "browser" };
+          return { status: "duplicate", duplicate: true, reason: "browser" };
         }
       }
 
       return {
+        status: "duplicate",
         duplicate: true,
         reason: form.responsePolicy === "ONE_PER_IP" ? "ip" : "browser",
       };

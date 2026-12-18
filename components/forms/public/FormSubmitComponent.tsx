@@ -1,23 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 
-import { Check, Loader2 } from "lucide-react";
+import { Check, Clock, Loader2 } from "lucide-react";
 
-import { ThemeLogo } from "@/components/custom/theme-logo";
 import { ThemeToggle } from "@/components/custom/theme-toggle";
+import FormExpiredView from "@/components/forms/public/FormExpiredView";
+import { FormoraFooter } from "@/components/forms/public/FormoraFooter";
 import { FormFieldsRenderer } from "@/components/forms/shared/FormRenderer";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 import { getSubmissionStatus, submitForm } from "@/actions/form";
 
+import { isFormExpired, parseExpiryDate } from "@/lib/form-expiry";
 import {
+  MAX_SUBMISSION_PAYLOAD_LENGTH,
   createUniqueId,
   validateFormSubmissionValues,
 } from "@/lib/form-validation";
 
-import { MAX_SUBMISSION_PAYLOAD_LENGTH } from "@/lib/form-validation";
 import type { FormElementInstance } from "@/components/builder/FormElements";
 import type { FormResponsePolicy } from "@/lib/response-policies";
 
@@ -26,36 +27,18 @@ interface FormSubmitComponentProps {
   name: string;
   description: string;
   responsePolicy: FormResponsePolicy;
+  rateLimitPerHour?: number;
+  expiresAt?: Date | string | null;
   content: FormElementInstance[];
 }
 
-function FormoraFooter() {
-  return (
-    <footer className="mt-6 px-2 text-center opacity-60 transition-opacity hover:opacity-80">
-      <div className="flex items-center gap-3">
-        <span className="h-px flex-1 bg-linear-to-r from-transparent via-border to-border" />
-        <div className="flex shrink-0 flex-col items-center">
-          <span className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-            Powered by
-          </span>
-          <Link
-            href="/"
-            target="_blank"
-            rel="noreferrer"
-            className="mt-1 inline-flex items-center gap-2 rounded-full px-2 py-1 text-xs font-semibold tracking-tight text-muted-foreground transition-colors hover:text-foreground"
-            aria-label="Go to Formora home"
-          >
-            <ThemeLogo className="size-10" />
-            <span className="text-lg">Formora</span>
-          </Link>
-        </div>
-        <span className="h-px flex-1 bg-linear-to-l from-transparent via-border to-border" />
-      </div>
-      <p className="mt-2 text-[11px] text-muted-foreground">
-        Forms that feel effortless.
-      </p>
-    </footer>
-  );
+function formatRetryCountdown(seconds: number): string {
+  if (seconds <= 60) {
+    return `${seconds}s`;
+  }
+  const minutes = Math.floor(seconds / 60);
+  const remSeconds = seconds % 60;
+  return remSeconds > 0 ? `${minutes}m ${remSeconds}s` : `${minutes}m`;
 }
 
 export default function FormSubmitComponent({
@@ -63,6 +46,8 @@ export default function FormSubmitComponent({
   name,
   description,
   responsePolicy,
+  rateLimitPerHour = 0,
+  expiresAt = null,
   content,
 }: FormSubmitComponentProps) {
   const [formValues, setFormValues] = useState<Record<string, unknown>>({});
@@ -80,9 +65,47 @@ export default function FormSubmitComponent({
     responsePolicy === "ONE_PER_IP" ? "ip" : "browser",
   );
   const [networkUnverified, setNetworkUnverified] = useState(false);
+  const [isExpired, setIsExpired] = useState(() => isFormExpired(expiresAt));
+  const [rateLimitRetrySeconds, setRateLimitRetrySeconds] = useState<number | null>(
+    null,
+  );
+
+  // Transition open tabs to the expired view automatically if expiry occurs mid-session.
+  useEffect(() => {
+    if (isExpired) return;
+    const parsedExpiry = parseExpiryDate(expiresAt);
+    if (!parsedExpiry) return;
+
+    const remainingMs = parsedExpiry.getTime() - Date.now();
+    // Only schedule timers within 24 hours to stay well below setTimeout's 32-bit cap.
+    if (remainingMs > 24 * 60 * 60 * 1000) return;
+
+    const timer = window.setTimeout(() => {
+      setIsExpired(true);
+    }, Math.max(0, remainingMs));
+
+    return () => window.clearTimeout(timer);
+  }, [expiresAt, isExpired]);
 
   useEffect(() => {
-    if (!isRestrictedPolicy) {
+    if (rateLimitRetrySeconds === null || rateLimitRetrySeconds <= 0) {
+      return;
+    }
+
+    const timer = window.setInterval(() => {
+      setRateLimitRetrySeconds((prev) => {
+        if (prev === null || prev <= 1) return null;
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [rateLimitRetrySeconds]);
+
+  useEffect(() => {
+    const shouldCheck =
+      isRestrictedPolicy || rateLimitPerHour > 0 || Boolean(expiresAt);
+    if (!shouldCheck) {
       return;
     }
 
@@ -90,31 +113,39 @@ export default function FormSubmitComponent({
     const storageKey = `formora:submission-key:${formUrl}`;
     let hasLocalMarker = false;
 
-    try {
-      hasLocalMarker = Boolean(window.localStorage.getItem(storageKey));
-    } catch {
-      // The server-side signed cookie / IP check still works when storage is blocked.
+    if (isRestrictedPolicy) {
+      try {
+        hasLocalMarker = Boolean(window.localStorage.getItem(storageKey));
+      } catch {
+        // The server-side signed cookie / IP check still works when storage is blocked.
+      }
     }
 
     void getSubmissionStatus(formUrl)
       .then((result) => {
         if (!active) return;
+        if (result.expired) {
+          setIsExpired(true);
+          return;
+        }
         if (result.alreadySubmitted) {
           setWasAlreadySubmitted(true);
           setDuplicateReason(
             result.reason ?? (responsePolicy === "ONE_PER_IP" ? "ip" : "browser"),
           );
           setSubmitted(true);
-        } else {
-          if (result.networkUnverified) {
-            setNetworkUnverified(true);
-          }
-          if (hasLocalMarker) {
-            try {
-              window.localStorage.removeItem(storageKey);
-            } catch {
-              // Ignore storage errors when clearing stale markers.
-            }
+          return;
+        }
+        if (result.networkUnverified) {
+          setNetworkUnverified(true);
+        } else if (result.rateLimited) {
+          setRateLimitRetrySeconds(result.retryAfterSeconds ?? 60);
+        }
+        if (isRestrictedPolicy && hasLocalMarker) {
+          try {
+            window.localStorage.removeItem(storageKey);
+          } catch {
+            // Ignore storage errors when clearing stale markers.
           }
         }
       })
@@ -128,7 +159,7 @@ export default function FormSubmitComponent({
     return () => {
       active = false;
     };
-  }, [formUrl, isRestrictedPolicy, responsePolicy]);
+  }, [formUrl, isRestrictedPolicy, rateLimitPerHour, expiresAt, responsePolicy]);
 
   const handleInputChange = (elementId: string, value: unknown) => {
     setSubmitError(null);
@@ -143,6 +174,10 @@ export default function FormSubmitComponent({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitError(null);
+
+    if (isExpired || (rateLimitRetrySeconds !== null && rateLimitRetrySeconds > 0)) {
+      return;
+    }
 
     const { errors, normalized } = validateFormSubmissionValues(content, formValues);
     setFormErrors(errors);
@@ -169,25 +204,48 @@ export default function FormSubmitComponent({
         }
       }
 
-      const result = await submitForm(
-        formUrl,
-        serialized,
-        submissionKey,
-      );
-      if (isRestrictedPolicy) {
-        try {
-          window.localStorage.setItem(storageKey, submissionKey);
-        } catch {
-          // The signed HttpOnly browser token remains available.
-        }
+      const result = await submitForm(formUrl, serialized, submissionKey);
+
+      switch (result.status) {
+        case "submitted":
+          if (isRestrictedPolicy) {
+            try {
+              window.localStorage.setItem(storageKey, submissionKey);
+            } catch {
+              // The signed HttpOnly browser token remains available.
+            }
+          }
+          setWasAlreadySubmitted(false);
+          setSubmitted(true);
+          break;
+        case "duplicate":
+          if (isRestrictedPolicy) {
+            try {
+              window.localStorage.setItem(storageKey, submissionKey);
+            } catch {
+              // The signed HttpOnly browser token remains available.
+            }
+          }
+          setWasAlreadySubmitted(true);
+          setDuplicateReason(
+            result.reason ?? (responsePolicy === "ONE_PER_IP" ? "ip" : "browser"),
+          );
+          setSubmitted(true);
+          break;
+        case "expired":
+          setIsExpired(true);
+          break;
+        case "rate_limited":
+          setRateLimitRetrySeconds(result.retryAfterSeconds);
+          setSubmitError(result.message);
+          break;
+        case "network_unverified":
+          setNetworkUnverified(true);
+          break;
+        case "error":
+          setSubmitError(result.message);
+          break;
       }
-      setWasAlreadySubmitted(result.duplicate);
-      if (result.duplicate) {
-        setDuplicateReason(
-          result.reason ?? (responsePolicy === "ONE_PER_IP" ? "ip" : "browser"),
-        );
-      }
-      setSubmitted(true);
     } catch (error) {
       setSubmitError(
         error instanceof Error && error.message
@@ -198,6 +256,10 @@ export default function FormSubmitComponent({
       setIsSubmitting(false);
     }
   };
+
+  if (isExpired) {
+    return <FormExpiredView name={name} expiresAt={expiresAt} />;
+  }
 
   if (submitted) {
     return (
@@ -234,6 +296,9 @@ export default function FormSubmitComponent({
     );
   }
 
+  const isRateLimited =
+    rateLimitRetrySeconds !== null && rateLimitRetrySeconds > 0;
+
   return (
     <div className="relative mx-auto w-full max-w-2xl">
       <div className="absolute right-0 top-0 -mt-10 sm:-mt-12">
@@ -260,6 +325,20 @@ export default function FormSubmitComponent({
             </Alert>
           ) : null}
 
+          {isRateLimited ? (
+            <Alert>
+              <Clock className="size-4" />
+              <AlertTitle>Hourly response limit reached</AlertTitle>
+              <AlertDescription>
+                Your network has reached the hourly response limit for this form. You can submit again in{" "}
+                <span className="font-mono font-semibold tabular-nums">
+                  {formatRetryCountdown(rateLimitRetrySeconds)}
+                </span>
+                .
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
           <FormFieldsRenderer
             elements={content}
             values={formValues}
@@ -267,7 +346,7 @@ export default function FormSubmitComponent({
             onChange={handleInputChange}
           />
 
-          {submitError ? (
+          {submitError && !isRateLimited ? (
             <Alert variant="destructive">
               <AlertTitle>We couldn&apos;t submit your response</AlertTitle>
               <AlertDescription>
@@ -279,7 +358,7 @@ export default function FormSubmitComponent({
           <div className="pt-2">
             <button
               type="submit"
-              disabled={isSubmitting || networkUnverified}
+              disabled={isSubmitting || networkUnverified || isRateLimited}
               className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-2xs transition-colors hover:bg-primary/90 disabled:opacity-60"
             >
               {isSubmitting ? (
@@ -287,6 +366,10 @@ export default function FormSubmitComponent({
                   <Loader2 className="size-4 animate-spin" />
                   <span>Submitting...</span>
                 </>
+              ) : isRateLimited ? (
+                <span>
+                  Try again in {formatRetryCountdown(rateLimitRetrySeconds)}
+                </span>
               ) : (
                 <span>Submit Response</span>
               )}
@@ -298,4 +381,3 @@ export default function FormSubmitComponent({
     </div>
   );
 }
-

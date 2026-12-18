@@ -46,7 +46,7 @@ export function truncateFormTitle(
  */
 export function formatFormPageTitle(
   formName: string,
-  section?: "Builder" | "Preview" | "Responses",
+  section?: "Builder" | "Preview" | "Responses" | "Expired",
 ): string {
   const shortened = truncateFormTitle(
     formName,

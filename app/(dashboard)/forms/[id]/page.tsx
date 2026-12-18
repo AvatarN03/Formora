@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { auth } from "@clerk/nextjs/server";
-import { Inbox, Pencil, ShieldCheck } from "lucide-react";
+import { CalendarOff, Clock, Inbox, Pencil, ShieldCheck } from "lucide-react";
 
 import PublicFormLinkActions from "@/components/forms/actions/PublicFormLinkActions";
 import ActivityTrendChart from "@/components/forms/responses/ActivityTrendChart";
@@ -12,6 +12,11 @@ import ResponsesWorkspace from "@/components/forms/responses/ResponsesWorkspace"
 import { AutoRefresh } from "@/components/shared/auto-refresh";
 import { buttonVariants } from "@/components/ui/button";
 
+import {
+  formatExpiryDateTime,
+  formatExpirySummary,
+  getFormLifecycleStatus,
+} from "@/lib/form-expiry";
 import { computeFormRates } from "@/lib/form-metrics";
 import { getFormMetadataById, getFormResponses } from "@/lib/form-queries";
 import { formatFormPageTitle } from "@/lib/metadata";
@@ -121,6 +126,9 @@ export default async function FormResponsesPage({
   const initialNowIso = new Date().toISOString();
   const latestSubmission = form.formSubmissions[0]?.createdAt ?? null;
   const policyLabel = POLICY_LABELS[form.responsePolicy ?? "ONE_PER_BROWSER"];
+  const lifecycleStatus = getFormLifecycleStatus(form);
+  const isLive = lifecycleStatus === "live";
+  const isExpired = lifecycleStatus === "expired";
   const initialTab = parseTabParam(tab);
 
   const overviewContent = (
@@ -196,9 +204,11 @@ export default async function FormResponsesPage({
           <Inbox className="mx-auto size-8 text-muted-foreground" />
           <h2 className="mt-4 text-base font-semibold">No responses yet</h2>
           <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted-foreground">
-            {form.published
-              ? "Responses will appear here after someone submits the published form."
-              : "This form is still a draft. Publish it from the builder to start collecting responses."}
+            {isExpired
+              ? "This form has expired and is no longer accepting new responses."
+              : isLive
+                ? "Responses will appear here after someone submits the published form."
+                : "This form is still a draft. Publish it from the builder to start collecting responses."}
           </p>
         </div>
       )}
@@ -224,13 +234,18 @@ export default async function FormResponsesPage({
             <div className="min-w-0 space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  {form.published ? (
+                  {isLive ? (
                     <span className="inline-flex items-center gap-2 rounded-full border border-foreground/15 bg-foreground px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-background shadow-2xs dark:border-border dark:bg-background dark:text-foreground">
                       <span className="relative flex size-2" aria-hidden="true">
                         <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75" />
                         <span className="relative inline-flex size-2 rounded-full bg-primary" />
                       </span>
                       <span>Live</span>
+                    </span>
+                  ) : isExpired ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
+                      <CalendarOff className="size-3" aria-hidden="true" />
+                      <span>Expired</span>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-secondary px-2.5 py-1 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
@@ -241,6 +256,21 @@ export default async function FormResponsesPage({
                       <span>Draft · paused</span>
                     </span>
                   )}
+
+                  {form.published ? (
+                    <span
+                      title={
+                        form.expiresAt
+                          ? formatExpiryDateTime(form.expiresAt, { timeZone: "UTC" }) +
+                            " UTC"
+                          : "No automatic expiration"
+                      }
+                      className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground"
+                    >
+                      <Clock className="size-3 text-foreground/70" />
+                      <span>{formatExpirySummary(form.expiresAt)}</span>
+                    </span>
+                  ) : null}
 
                   <span className="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card/80 px-2.5 py-1 font-mono text-[10px] uppercase tracking-widest text-muted-foreground">
                     <ShieldCheck className="size-3 text-foreground/70" />

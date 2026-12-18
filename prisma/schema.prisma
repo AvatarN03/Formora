@@ -18,6 +18,7 @@ model Form {
 
   createdAt   DateTime @default(now())
   published   Boolean  @default(false)
+  expiresAt   DateTime?
   responsePolicy ResponsePolicy @default(ONE_PER_BROWSER)
   rateLimitPerHour Int @default(5)
   name             String
@@ -34,6 +35,7 @@ model Form {
   
   @@unique([name, userId])
   @@index([userId])
+  @@index([userId, published, expiresAt])
 }
 
 model FormSubmission {
