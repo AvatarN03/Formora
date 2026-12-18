@@ -170,6 +170,7 @@ export function FormRowActions({
   form,
   isBusy,
   isCopied,
+  canDuplicate = true,
   onCopyLink,
   onDuplicate,
   onUnpublish,
@@ -178,6 +179,7 @@ export function FormRowActions({
   form: FormItem;
   isBusy: boolean;
   isCopied: boolean;
+  canDuplicate?: boolean;
   onCopyLink: (form: FormItem) => void;
   onDuplicate: (form: FormItem) => void;
   onUnpublish: (form: FormItem) => void;
@@ -222,7 +224,11 @@ export function FormRowActions({
               </DropdownMenuItem>
             </>
           ) : null}
-          <DropdownMenuItem onClick={() => onDuplicate(form)}>
+          <DropdownMenuItem
+            aria-disabled={!canDuplicate}
+            className={!canDuplicate ? "cursor-not-allowed opacity-50" : undefined}
+            onClick={() => onDuplicate(form)}
+          >
             <CopyPlus className="size-4" />
             Duplicate
           </DropdownMenuItem>

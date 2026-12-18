@@ -4,7 +4,7 @@ import { auth } from "@clerk/nextjs/server";
 
 import FormBuilder from "@/components/builder/FormBuilder";
 
-import { getFormById, getFormMetadataById } from "@/lib/form-queries";
+import { getFormById, getFormMetadataById, getUserFormCounts } from "@/lib/form-queries";
 import { formatFormPageTitle } from "@/lib/metadata";
 
 import type { Metadata } from "next";
@@ -35,8 +35,14 @@ const FormBuilderPage = async ({
 
   const { id } = await params;
   let form;
+  let publishedFormsCount = 0;
   try {
-    form = await getFormById(id);
+    const [loadedForm, counts] = await Promise.all([
+      getFormById(id),
+      getUserFormCounts(userId),
+    ]);
+    form = loadedForm;
+    publishedFormsCount = counts.publishedForms;
   } catch (error) {
     if (error instanceof Error && error.message === "Form not found") {
       notFound();
@@ -45,7 +51,7 @@ const FormBuilderPage = async ({
   }
 
   return (
-    <FormBuilder form={form} />
+    <FormBuilder form={form} publishedFormsCount={publishedFormsCount} />
   )
 }
 

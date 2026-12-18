@@ -1,18 +1,25 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
-import { cookies, headers } from "next/headers";
-import { revalidatePath } from "next/cache";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+
+import { revalidatePath } from "next/cache";
+import { cookies, headers } from "next/headers";
+
+import { auth } from "@clerk/nextjs/server";
 import { Prisma } from "@prisma/client";
 
-import prisma from "@/lib/prisma";
+import {
+  assertCanCreateForm,
+  assertCanPublishForm,
+  buildDuplicateFormName,
+} from "@/lib/form-limits";
 import {
   parseFormId,
   validateContent,
   validateShareURL,
   validateSubmission,
 } from "@/lib/form-validation";
+import prisma from "@/lib/prisma";
 import {
   getClientIp,
   hashIpAddress,
@@ -27,6 +34,19 @@ import {
   formSchema,
   type FormValues,
 } from "@/schemas/form";
+
+async function lockUserFormQuota(tx: Prisma.TransactionClient, userId: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`form_quota:${userId}`})::bigint)`;
+}
+
+async function assertUserCanCreateFormInTx(
+  tx: Prisma.TransactionClient,
+  userId: string,
+) {
+  await lockUserFormQuota(tx, userId);
+  const totalCount = await tx.form.count({ where: { userId } });
+  assertCanCreateForm(totalCount);
+}
 
 function isUniqueConstraintError(error: unknown) {
   if (
@@ -59,12 +79,16 @@ export const createForm = async (data: FormValues) => {
   }
 
   try {
-    const form = await prisma.form.create({
-      data: {
-        userId,
-        name: validation.data.name,
-        description: validation.data.description ?? "",
-      },
+    const form = await prisma.$transaction(async (tx) => {
+      await assertUserCanCreateFormInTx(tx, userId);
+
+      return tx.form.create({
+        data: {
+          userId,
+          name: validation.data.name,
+          description: validation.data.description ?? "",
+        },
+      });
     });
 
     if (!form) {
@@ -196,13 +220,6 @@ export const deleteForm = async (id: string) => {
   revalidatePath("/console");
 };
 
-function buildDuplicateFormName(sourceName: string, suffixNumber: number | null) {
-  const suffixLabel = suffixNumber === null ? " (Copy)" : ` (Copy ${suffixNumber})`;
-  const maxBaseLength = Math.max(1, FORM_NAME_MAX_LENGTH - suffixLabel.length);
-  const baseName = sourceName.trim().slice(0, maxBaseLength).trimEnd() || "Form";
-  return `${baseName}${suffixLabel}`.slice(0, FORM_NAME_MAX_LENGTH);
-}
-
 export const duplicateForm = async (id: string) => {
   const { userId } = await auth();
 
@@ -233,26 +250,38 @@ export const duplicateForm = async (id: string) => {
   const existingNames = new Set(existingForms.map((item) => item.name));
 
   let suffixNumber: number | null = null;
-  let copyName = buildDuplicateFormName(source.name, suffixNumber);
+  let copyName = buildDuplicateFormName(
+    source.name,
+    suffixNumber,
+    FORM_NAME_MAX_LENGTH,
+  );
   while (existingNames.has(copyName)) {
     suffixNumber = suffixNumber === null ? 2 : suffixNumber + 1;
-    copyName = buildDuplicateFormName(source.name, suffixNumber);
+    copyName = buildDuplicateFormName(
+      source.name,
+      suffixNumber,
+      FORM_NAME_MAX_LENGTH,
+    );
   }
 
   const maxAttempts = 5;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     try {
-      const created = await prisma.form.create({
-        data: {
-          userId,
-          name: copyName,
-          description: source.description,
-          content: source.content,
-          responsePolicy: source.responsePolicy,
-          rateLimitPerHour: source.rateLimitPerHour,
-          published: false,
-        },
-        select: { id: true },
+      const created = await prisma.$transaction(async (tx) => {
+        await assertUserCanCreateFormInTx(tx, userId);
+
+        return tx.form.create({
+          data: {
+            userId,
+            name: copyName,
+            description: source.description,
+            content: source.content,
+            responsePolicy: source.responsePolicy,
+            rateLimitPerHour: source.rateLimitPerHour,
+            published: false,
+          },
+          select: { id: true },
+        });
       });
 
       revalidatePath("/console");
@@ -268,7 +297,11 @@ export const duplicateForm = async (id: string) => {
       existingNames.add(copyName);
       do {
         suffixNumber = suffixNumber === null ? 2 : suffixNumber + 1;
-        copyName = buildDuplicateFormName(source.name, suffixNumber);
+        copyName = buildDuplicateFormName(
+          source.name,
+          suffixNumber,
+          FORM_NAME_MAX_LENGTH,
+        );
       } while (existingNames.has(copyName));
     }
   }
@@ -365,13 +398,22 @@ export const publishForm = async (id: string, content: string) => {
   validateContent(content, true);
 
   const shareURL = await prisma.$transaction(async (tx) => {
+    await lockUserFormQuota(tx, userId);
+
     const form = await tx.form.findFirst({
       where: { id: formId, userId },
-      select: { id: true, shareURL: true },
+      select: { id: true, shareURL: true, published: true },
     });
 
     if (!form) {
       throw new Error("Form not found");
+    }
+
+    if (!form.published) {
+      const publishedCount = await tx.form.count({
+        where: { userId, published: true },
+      });
+      assertCanPublishForm(publishedCount, form.published);
     }
 
     await tx.form.update({

@@ -15,6 +15,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { publishForm } from "@/actions/form";
+
+import { getPublishedFormLimitMessage } from "@/lib/form-limits";
+
 import type { FormElementInstance } from "@/components/builder/FormElements";
 import { toast } from "@/components/ui/toast";
 import { useCopyPublicLink } from "@/hooks/use-copy-public-link";
@@ -25,6 +28,7 @@ export function PublishConfirmDialog({
   formId,
   elements,
   isRepublish = false,
+  publishBlocked = false,
   onPublished,
 }: {
   open: boolean;
@@ -32,6 +36,7 @@ export function PublishConfirmDialog({
   formId: string;
   elements: FormElementInstance[];
   isRepublish?: boolean;
+  publishBlocked?: boolean;
   onPublished?: (publicURL: string) => void;
 }) {
   const [isPublishing, setIsPublishing] = useState(false);
@@ -39,6 +44,15 @@ export function PublishConfirmDialog({
 
   const publish = async () => {
     if (isPublishing || !hasElements) return;
+    if (publishBlocked && !isRepublish) {
+      onOpenChange(false);
+      toast.add({
+        title: "Live form limit reached",
+        description: getPublishedFormLimitMessage(),
+        type: "error",
+      });
+      return;
+    }
     setIsPublishing(true);
     try {
       const shareURL = await publishForm(formId, JSON.stringify(elements));
@@ -95,27 +109,33 @@ export function PublishConfirmDialog({
 export default function PublishFormBtn({
   elements,
   isRepublish = false,
+  publishBlocked = false,
   onClick,
 }: {
   elements: FormElementInstance[];
   isRepublish?: boolean;
+  publishBlocked?: boolean;
   onClick: () => void;
 }) {
   const hasElements = elements.length > 0;
+  const isLimitBlocked = publishBlocked && !isRepublish;
 
   return (
     <Button
       type="button"
       size="sm"
-      className="h-8 gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-2xs hover:bg-primary/90 disabled:opacity-60"
+      className="h-8 gap-1.5 rounded-lg bg-primary px-3.5 text-xs font-semibold text-primary-foreground shadow-2xs hover:bg-primary/90 disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
       onClick={onClick}
       disabled={!hasElements}
+      aria-disabled={isLimitBlocked || undefined}
       title={
         !hasElements
           ? "Add at least one element before publishing"
-          : isRepublish
-            ? "Republish form"
-            : "Publish form"
+          : isLimitBlocked
+            ? getPublishedFormLimitMessage()
+            : isRepublish
+              ? "Republish form"
+              : "Publish form"
       }
     >
       <Globe className="size-3.5" />

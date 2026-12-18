@@ -45,6 +45,32 @@ export async function getFormStats(userId: string) {
   };
 }
 
+/** Returns total and published form counts for a user via a single indexed group-by query. */
+export const getUserFormCounts = cache(async (userId: string) => {
+  const { userId: authenticatedUserId } = await auth();
+
+  if (!authenticatedUserId || authenticatedUserId !== userId) {
+    throw new Error("Unauthorized");
+  }
+
+  const groups = await prisma.form.groupBy({
+    by: ["published"],
+    where: { userId },
+    _count: { _all: true },
+  });
+
+  let totalForms = 0;
+  let publishedForms = 0;
+  for (const group of groups) {
+    totalForms += group._count._all;
+    if (group.published) {
+      publishedForms += group._count._all;
+    }
+  }
+
+  return { totalForms, publishedForms };
+});
+
 export async function getForms(userId: string) {
   const { userId: authenticatedUserId } = await auth();
 

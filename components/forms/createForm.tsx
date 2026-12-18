@@ -28,20 +28,60 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 import { createForm } from "@/actions/form";
 
+import { canCreateForm, getFormLimitMessage } from "@/lib/form-limits";
 import { cn } from "@/lib/utils";
 
-import { formSchema } from "@/schemas/form";
-
-import { FORM_DESCRIPTION_MAX_LENGTH } from "@/schemas/form";
+import {
+  FORM_DESCRIPTION_MAX_LENGTH,
+  FORM_NAME_MAX_LENGTH,
+  formSchema,
+} from "@/schemas/form";
 
 import type { FormValues } from "@/schemas/form";
 
-export default function CreateForm() {
+function CharacterCounter({
+  length,
+  maxLength,
+}: {
+  length: number;
+  maxLength: number;
+}) {
+  const isNearLimit = length >= maxLength - 10;
+  const isOverLimit = length > maxLength;
+
+  return (
+    <span
+      className={cn(
+        "font-mono text-[11px] tabular-nums",
+        isOverLimit
+          ? "text-destructive"
+          : isNearLimit
+            ? "text-amber-600 dark:text-amber-400"
+            : "text-muted-foreground",
+      )}
+    >
+      {length}/{maxLength}
+    </span>
+  );
+}
+
+export default function CreateForm({
+  totalForms,
+}: {
+  totalForms?: number;
+} = {}) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
+  const limitReached = totalForms !== undefined && !canCreateForm(totalForms);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -52,6 +92,11 @@ export default function CreateForm() {
   });
 
   async function onSubmit(values: FormValues) {
+    if (limitReached) {
+      toast.add({ title: getFormLimitMessage(), type: "error" });
+      return;
+    }
+
     try {
       const formId = await createForm(values);
       toast.add({ title: "Form created successfully!", type: "success" });
@@ -69,6 +114,34 @@ export default function CreateForm() {
         type: "error",
       });
     }
+  }
+
+  if (limitReached) {
+    return (
+      <TooltipProvider delay={150}>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                aria-disabled="true"
+                onClick={() =>
+                  toast.add({
+                    title: getFormLimitMessage(),
+                    type: "error",
+                  })
+                }
+                className="inline-flex cursor-not-allowed items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-medium text-primary-foreground opacity-50 shadow-xs"
+              />
+            }
+          >
+            <Plus className="size-4" />
+            <span>New form</span>
+          </TooltipTrigger>
+          <TooltipContent>{getFormLimitMessage()}</TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    );
   }
 
   return (
@@ -90,31 +163,42 @@ export default function CreateForm() {
             <FormField
               control={form.control}
               name="name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-foreground">
-                    Form name
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      className="h-11 rounded-xl border border-border/60 bg-secondary/50 px-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:bg-background focus:border-primary focus:outline-2 focus:outline-primary focus:outline-offset-1 transition-colors"
-                      placeholder="e.g. Customer Feedback Survey"
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage className="text-xs" />
-                </FormItem>
-              )}
+              render={({ field }) => {
+                const nameLength = (field.value ?? "").length;
+
+                return (
+                  <FormItem>
+                    <div className="flex items-center justify-between gap-2">
+                      <FormLabel className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-foreground">
+                        Form name
+                      </FormLabel>
+                      <CharacterCounter
+                        length={nameLength}
+                        maxLength={FORM_NAME_MAX_LENGTH}
+                      />
+                    </div>
+                    <FormControl>
+                      <Input
+                        maxLength={FORM_NAME_MAX_LENGTH}
+                        className="h-11 rounded-xl border border-border/60 bg-secondary/50 px-3.5 text-sm text-foreground placeholder:text-muted-foreground focus:bg-background focus:border-primary focus:outline-2 focus:outline-primary focus:outline-offset-1 transition-colors"
+                        placeholder="e.g. Customer Feedback Survey"
+                        {...field}
+                        onChange={(event) => {
+                          field.onChange(event);
+                          void form.trigger("name");
+                        }}
+                      />
+                    </FormControl>
+                    <FormMessage className="text-xs" />
+                  </FormItem>
+                );
+              }}
             />
             <FormField
               control={form.control}
               name="description"
               render={({ field }) => {
                 const descriptionLength = (field.value ?? "").length;
-                const isNearLimit =
-                  descriptionLength >= FORM_DESCRIPTION_MAX_LENGTH - 10;
-                const isOverLimit =
-                  descriptionLength > FORM_DESCRIPTION_MAX_LENGTH;
 
                 return (
                   <FormItem>
@@ -122,18 +206,10 @@ export default function CreateForm() {
                       <FormLabel className="font-mono text-xs font-semibold uppercase tracking-[0.12em] text-foreground">
                         Description
                       </FormLabel>
-                      <span
-                        className={cn(
-                          "font-mono text-[11px] tabular-nums",
-                          isOverLimit
-                            ? "text-destructive"
-                            : isNearLimit
-                              ? "text-amber-600 dark:text-amber-400"
-                              : "text-muted-foreground",
-                        )}
-                      >
-                        {descriptionLength}/{FORM_DESCRIPTION_MAX_LENGTH}
-                      </span>
+                      <CharacterCounter
+                        length={descriptionLength}
+                        maxLength={FORM_DESCRIPTION_MAX_LENGTH}
+                      />
                     </div>
                     <FormControl>
                       <Textarea

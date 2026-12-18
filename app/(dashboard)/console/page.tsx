@@ -6,6 +6,13 @@ import { FormCollection, FormCollectionSkeleton } from "@/components/forms/form-
 import { StatsCards, StatsCardsSkeleton } from "@/components/forms/stats-cards";
 import CreateForm from "@/components/forms/createForm";
 
+import { getUserFormCounts } from "@/lib/form-queries";
+
+async function CreateFormAction({ userId }: { userId: string }) {
+  const { totalForms } = await getUserFormCounts(userId);
+  return <CreateForm totalForms={totalForms} />;
+}
+
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -45,7 +52,9 @@ export default async function ConsolePage() {
               <span className="font-mono text-[11px] uppercase tracking-wider text-muted-foreground md:inline">
                 {new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" })}
               </span>
-              <CreateForm />
+              <Suspense fallback={<CreateForm />}>
+                <CreateFormAction userId={userId} />
+              </Suspense>
             </div>
           </div>
 

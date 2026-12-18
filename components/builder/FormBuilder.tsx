@@ -46,9 +46,16 @@ import {
   updateFormName,
 } from "@/actions/form";
 
+import {
+  canPublishForm,
+  getPublishedFormLimitMessage,
+} from "@/lib/form-limits";
 import { parseFormElements } from "@/lib/form-validation";
 
-import { FORM_DESCRIPTION_MAX_LENGTH } from "@/schemas/form";
+import {
+  FORM_DESCRIPTION_MAX_LENGTH,
+  FORM_NAME_MAX_LENGTH,
+} from "@/schemas/form";
 import type { Form } from "@prisma/client";
 import type { FormElementInstance } from "@/components/builder/FormElements";
 import type { FormResponsePolicy } from "@/lib/response-policies";
@@ -79,13 +86,20 @@ export type FormBuilderData = Pick<
   | "publishedContent"
 >;
 
-const FormBuilder = ({ form }: { form: FormBuilderData }) => {
+const FormBuilder = ({
+  form,
+  publishedFormsCount = 0,
+}: {
+  form: FormBuilderData;
+  publishedFormsCount?: number;
+}) => {
   const [formName, setFormName] = useState(form.name);
   const [formDescription, setFormDescription] = useState(form.description);
   const [isUnpublishing, setIsUnpublishing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isPreviewing, setIsPreviewing] = useState(false);
   const [isPublished, setIsPublished] = useState(form.published);
+  const [publishedCount, setPublishedCount] = useState(publishedFormsCount);
   const [responsePolicy, setResponsePolicy] = useState<FormResponsePolicy>(
     form.responsePolicy ?? "ONE_PER_BROWSER",
   );
@@ -104,11 +118,13 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
   const currentContent = useMemo(() => JSON.stringify(elements), [elements]);
   const hasUnsavedChanges = currentContent !== savedContent;
   const hasUnpublishedChanges = isPublished && currentContent !== publishedContent;
+  const publishBlocked = !canPublishForm(publishedCount, isPublished);
 
   const [syncedForm, setSyncedForm] = useState({
     name: form.name,
     description: form.description,
     published: form.published,
+    publishedFormsCount,
     responsePolicy: form.responsePolicy,
     content: form.content,
     publishedContent: form.publishedContent,
@@ -118,6 +134,7 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
     syncedForm.name !== form.name ||
     syncedForm.description !== form.description ||
     syncedForm.published !== form.published ||
+    syncedForm.publishedFormsCount !== publishedFormsCount ||
     syncedForm.responsePolicy !== form.responsePolicy ||
     syncedForm.content !== form.content ||
     syncedForm.publishedContent !== form.publishedContent
@@ -126,6 +143,7 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
       name: form.name,
       description: form.description,
       published: form.published,
+      publishedFormsCount,
       responsePolicy: form.responsePolicy,
       content: form.content,
       publishedContent: form.publishedContent,
@@ -135,6 +153,9 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
       setFormDescription(form.description);
     }
     if (syncedForm.published !== form.published) setIsPublished(form.published);
+    if (syncedForm.publishedFormsCount !== publishedFormsCount) {
+      setPublishedCount(publishedFormsCount);
+    }
     if (syncedForm.responsePolicy !== form.responsePolicy) {
       setResponsePolicy(form.responsePolicy ?? "ONE_PER_BROWSER");
     }
@@ -254,6 +275,7 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
     try {
       await unpublishForm(String(form.id));
       setIsPublished(false);
+      setPublishedCount((count) => Math.max(0, count - 1));
       toast.add({
         title: "Form unpublished",
         description: "The public link is now paused until you publish again.",
@@ -268,6 +290,18 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
     } finally {
       setIsUnpublishing(false);
     }
+  };
+
+  const openPublishDialog = () => {
+    if (publishBlocked && !isPublished) {
+      toast.add({
+        title: "Live form limit reached",
+        description: getPublishedFormLimitMessage(),
+        type: "error",
+      });
+      return;
+    }
+    setPublishDialogOpen(true);
   };
 
   return (
@@ -287,9 +321,13 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
         formId={String(form.id)}
         elements={elements}
         isRepublish={isPublished}
+        publishBlocked={publishBlocked}
         onPublished={(publicURL) => {
           setSavedContent(currentContent);
           setPublishedContent(currentContent);
+          if (!isPublished) {
+            setPublishedCount((count) => count + 1);
+          }
           setIsPublished(true);
           setPublishedUrl(publicURL);
         }}
@@ -349,7 +387,8 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
                     <PublishFormBtn
                       elements={elements}
                       isRepublish={isPublished}
-                      onClick={() => setPublishDialogOpen(true)}
+                      publishBlocked={publishBlocked}
+                      onClick={openPublishDialog}
                     />
                   )}
                 </ButtonGroup>
@@ -374,7 +413,13 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
                       {(!isPublished || hasUnpublishedChanges) && (
                         <DropdownMenuItem
                           disabled={elements.length === 0}
-                          onClick={() => setPublishDialogOpen(true)}
+                          aria-disabled={publishBlocked && !isPublished}
+                          className={
+                            publishBlocked && !isPublished
+                              ? "cursor-not-allowed opacity-50"
+                              : undefined
+                          }
+                          onClick={openPublishDialog}
                         >
                           <Globe className="text-primary" />
                           <span>{isPublished ? "Republish" : "Publish"}</span>
@@ -406,6 +451,8 @@ const FormBuilder = ({ form }: { form: FormBuilderData }) => {
                 <InlineEditableText
                   as="h1"
                   value={formName}
+                  maxLength={FORM_NAME_MAX_LENGTH}
+                  showCharCount
                   onSave={saveFormName}
                   title="Double-click to rename"
                   ariaLabel="Form name"

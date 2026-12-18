@@ -48,6 +48,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 
 import { deleteForm, duplicateForm, unpublishForm } from "@/actions/form";
 
+import { canCreateForm, getFormLimitMessage } from "@/lib/form-limits";
 import { computeFormRates } from "@/lib/form-metrics";
 import { cn } from "@/lib/utils";
 
@@ -113,12 +114,22 @@ export function FormsView({ forms }: FormsViewProps) {
     });
   };
 
-  const handleDuplicate = (form: FormItem) =>
-    runFormMutation(form.id, () => duplicateForm(String(form.id)), {
+  const handleDuplicate = (form: FormItem) => {
+    if (!canDuplicate) {
+      toast.add({
+        title: "Unable to duplicate form",
+        description: getFormLimitMessage(),
+        type: "error",
+      });
+      return;
+    }
+
+    return runFormMutation(form.id, () => duplicateForm(String(form.id)), {
       successTitle: "Form duplicated",
       successDescription: `Created a draft copy of "${form.name}".`,
       errorTitle: "Unable to duplicate form",
     });
+  };
 
   const handleUnpublish = (form: FormItem) =>
     runFormMutation(form.id, () => unpublishForm(String(form.id)), {
@@ -159,6 +170,8 @@ export function FormsView({ forms }: FormsViewProps) {
       },
     );
   };
+
+  const canDuplicate = canCreateForm(forms.length);
 
   const filteredForms = useMemo(() => {
     return forms.filter((form) => {
@@ -217,7 +230,7 @@ export function FormsView({ forms }: FormsViewProps) {
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <CreateForm />
+              <CreateForm totalForms={0} />
             </EmptyContent>
           </Empty>
         ) : filteredForms.length === 0 ? (
@@ -310,6 +323,7 @@ export function FormsView({ forms }: FormsViewProps) {
                             form={form}
                             isBusy={isBusy}
                             isCopied={isCopied}
+                            canDuplicate={canDuplicate}
                             onCopyLink={handleCopyLink}
                             onDuplicate={(target) => void handleDuplicate(target)}
                             onUnpublish={(target) => void handleUnpublish(target)}
@@ -348,6 +362,7 @@ export function FormsView({ forms }: FormsViewProps) {
                           form={form}
                           isBusy={isBusy}
                           isCopied={isCopied}
+                          canDuplicate={canDuplicate}
                           onCopyLink={handleCopyLink}
                           onDuplicate={(target) => void handleDuplicate(target)}
                           onUnpublish={(target) => void handleUnpublish(target)}

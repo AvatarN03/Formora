@@ -1,8 +1,8 @@
 
 import z from "zod";
 
-export const FORM_NAME_MAX_LENGTH = 80;
-export const FORM_DESCRIPTION_MAX_LENGTH = 60;
+export const FORM_NAME_MAX_LENGTH = 35;
+export const FORM_DESCRIPTION_MAX_LENGTH = 45;
 
 export const formDescriptionSchema = z
   .string()
